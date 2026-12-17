@@ -1,0 +1,3236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta content="width=1200, initial-scale=0.3" name="viewport">
+<script>
+if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+  var vp = document.querySelector('meta[name="viewport"]');
+  if (vp) vp.setAttribute('content', 'width=1200, initial-scale=0.3');
+}
+</script>
+<title>Make It Yours — Private Cloud Journal</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/appwrite@30.1.0"></script>
+<style>
+:root{
+  --bg:#090b10;
+  --bg2:#111522;
+  --card:#121622;
+  --card2:#181d2d;
+  --line:rgba(255,255,255,0.08);
+  --line2:rgba(255,255,255,0.15);
+  --txt:#f3f5f9;
+  --mut:#94a0b8;
+  --acc:#6366f1;
+  --acc2:#8b5cf6;
+  --cyan:#38bdf8;
+  --gold:#f59e0b;
+  --ok:#10b981;
+  --err:#ef4444;
+  --glow:rgba(99,102,241,0.25);
+}
+body.theme-aurora{--bg:#060913;--bg2:#0e172a;--card:#0f172a;--card2:#16223d;--acc:#3b82f6;--acc2:#06b6d4;--cyan:#38bdf8}
+body.theme-gold{--bg:#0c0a07;--bg2:#1a140b;--card:#17120b;--card2:#221b10;--line:rgba(245,158,11,0.18);--acc:#d97706;--acc2:#f59e0b;--cyan:#fbbf24}
+body.theme-cyber{--bg:#070812;--bg2:#11132b;--card:#101226;--card2:#181b38;--line:rgba(56,189,248,0.18);--acc:#06b6d4;--acc2:#ec4899;--cyan:#22d3ee}
+body.theme-sakura{--bg:#120a10;--bg2:#21121d;--card:#1c1019;--card2:#291724;--line:rgba(244,114,182,0.18);--acc:#db2777;--acc2:#f472b6;--cyan:#f9a8d4}
+body.theme-emerald{--bg:#06100d;--bg2:#0c1f18;--card:#0b1b15;--card2:#112920;--line:rgba(16,185,129,0.18);--acc:#059669;--acc2:#10b981;--cyan:#34d399}
+body.theme-velvet{--bg:#0d0916;--bg2:#1b122e;--card:#160f26;--card2:#211738;--line:rgba(168,85,247,0.18);--acc:#7c3aed;--acc2:#c026d3;--cyan:#d8b4fe}
+
+html,body{margin:0;padding:0;width:100%;min-height:100vh;background:radial-gradient(ellipse at top,var(--bg2) 0%,var(--bg) 65%);color:var(--txt);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden;line-height:1.5;transition:background .45s ease}
+#myDiaryApp{width:100%;max-width:1140px;min-height:100vh;margin:0 auto;display:flex;flex-direction:column}
+#myDiaryApp *{box-sizing:border-box}
+#myDiaryApp .wrap{flex:1;display:flex;flex-direction:column;padding:22px 26px 48px}
+
+/* Smooth Animations */
+@keyframes fadeSlideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes softFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes pulseBar{0%,100%{filter:brightness(1)}50%{filter:brightness(1.16)}}
+.anim-rise{animation:fadeSlideUp .45s cubic-bezier(.22,.8,.36,1) both}
+.anim-float{animation:softFloat 4.5s ease-in-out infinite}
+
+/* Top Navigation */
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand-logo{font-weight:900;font-size:26px;letter-spacing:-0.03em;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;transition:transform .2s ease}
+.brand-logo:hover{transform:translateX(2px)}
+.brand-mark{width:10px;height:10px;border-radius:3px;background:linear-gradient(135deg,var(--acc),var(--cyan));display:inline-block;transition:transform .3s ease}
+.brand-logo:hover .brand-mark{transform:rotate(90deg)}
+.brand-grad{background:linear-gradient(90deg,var(--txt),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* Cards & Grids */
+#myDiaryApp .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+#myDiaryApp .card:hover{border-color:var(--line2);box-shadow:0 12px 30px -14px var(--glow)}
+#myDiaryApp .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#myDiaryApp .row{display:flex;gap:10px;align-items:center}
+#myDiaryApp .row>*{flex:1}
+#myDiaryApp .hidden{display:none!important}
+
+/* Landing Hero & Opening Words */
+.hero-section{text-align:center;max-width:860px;margin:28px auto 22px}
+.live-counter-bar{display:inline-flex;align-items:center;gap:10px;padding:7px 16px;border-radius:999px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.28);font-size:13px;font-weight:700;color:#d1fae5;margin-bottom:16px}
+.live-dot{width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,0.22);animation:livePulse 2s ease-in-out infinite}
+@keyframes livePulse{0%,100%{opacity:1}50%{opacity:.4}}
+.hero-title{font-size:44px;font-weight:900;letter-spacing:-0.035em;line-height:1.12;margin:0 0 12px}
+.hero-sub{font-size:16px;color:var(--mut);max-width:680px;margin:0 auto 20px;line-height:1.7}
+.hero-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:700px;margin:0 auto 22px}
+.metric-box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-align:center;transition:transform .2s ease,border-color .2s ease}
+.metric-box:hover{transform:translateY(-3px);border-color:var(--acc)}
+.metric-box b{display:block;font-size:24px;font-weight:900;color:var(--txt);letter-spacing:-0.02em}
+.metric-box span{font-size:12px;color:var(--mut);font-weight:600}
+
+/* Live Sliding Carousel & Interactive Showcase */
+.slider-shell{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line2);border-radius:20px;padding:22px;margin-bottom:24px;overflow:hidden}
+.slider-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.slider-viewport{position:relative;overflow:hidden;border-radius:14px}
+.slider-track{display:flex;transition:transform .45s cubic-bezier(.22,.8,.36,1);will-change:transform}
+.slide-item{min-width:100%;display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:center;padding:4px}
+.slide-dots{display:flex;gap:7px;align-items:center}
+.s-dot{width:9px;height:9px;border-radius:999px;background:rgba(255,255,255,0.18);border:0;padding:0;cursor:pointer;transition:width .25s ease,background .25s ease}
+.s-dot.active{width:24px;background:var(--cyan)}
+
+.showcase-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.sc-tab{background:transparent;border:1px solid var(--line);color:var(--mut);padding:8px 14px;border-radius:10px;font-size:12.5px;font-weight:700;cursor:pointer;transition:all .18s}
+.sc-tab:hover{color:var(--txt);border-color:var(--line2)}
+.sc-tab.active{background:var(--acc);border-color:var(--acc);color:#fff}
+.demo-window{background:#0a0d14;border:1px solid var(--line);border-radius:14px;padding:18px;transition:transform .2s ease}
+.demo-window:hover{transform:translateY(-2px)}
+.demo-dots{display:flex;gap:6px;margin-bottom:12px}
+.demo-dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,0.16);display:block}
+.demo-chip-row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.demo-chip{padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:700;background:rgba(255,255,255,0.06);border:1px solid var(--line);color:var(--txt);cursor:pointer;transition:all .15s}
+.demo-chip:hover{border-color:var(--cyan)}
+.demo-chip.sel{background:var(--acc);border-color:var(--acc)}
+
+/* Auth Card Below */
+.auth-wrapper{max-width:560px;width:100%;margin:0 auto}
+.auth-heading{text-align:center;margin-bottom:16px}
+.auth-heading h2{margin:0 0 6px;font-size:24px;letter-spacing:-0.02em}
+.auth-heading p{margin:0;color:var(--mut);font-size:14px}
+.divider-or{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.divider-or::before,.divider-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.btn-google{background:#ffffff;color:#111827;border:1px solid #e5e7eb;font-weight:800}
+.btn-google:hover{background:#f3f4f6}
+
+/* Inputs & Buttons */
+#myDiaryApp input,#myDiaryApp textarea,#myDiaryApp select{width:100%;background:#0a0d14;border:1px solid var(--line);color:var(--txt);border-radius:11px;padding:11px 14px;font-size:14.5px;outline:none;transition:border-color .18s,box-shadow .18s}
+#myDiaryApp input:focus,#myDiaryApp textarea:focus,#myDiaryApp select:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--glow)}
+#myDiaryApp textarea{min-height:240px;line-height:1.7;resize:vertical}
+#myDiaryApp label{font-size:11px;color:var(--mut);font-weight:800;display:block;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+#myDiaryApp .btn{border:0;cursor:pointer;border-radius:11px;padding:11px 16px;font-weight:700;width:100%;font-size:14px;transition:filter .15s,background .15s,transform .12s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#myDiaryApp .btn:active{transform:scale(0.98)}
+#myDiaryApp .btn-p{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff}
+#myDiaryApp .btn-p:hover{filter:brightness(1.08)}
+#myDiaryApp .btn-gold{background:linear-gradient(135deg,#d97706,#f59e0b);color:#140c02}
+#myDiaryApp .btn-g{background:rgba(255,255,255,0.05);color:var(--txt);border:1px solid var(--line)}
+#myDiaryApp .btn-g:hover{background:rgba(255,255,255,0.1)}
+#myDiaryApp .btn-d{background:rgba(239,68,68,0.14);color:#fca5a5;border:1px solid rgba(239,68,68,0.32)}
+#myDiaryApp .btn-sm{padding:7px 12px;font-size:12px;width:auto;border-radius:9px}
+
+/* Badges & Tabs */
+.vip-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;background:linear-gradient(90deg,#10b981,#38bdf8);color:#051018}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(255,255,255,0.06);border:1px solid var(--line);color:var(--txt)}
+.free-banner{margin-top:14px;border-radius:16px;padding:16px 20px;background:linear-gradient(135deg,rgba(99,102,241,0.14),rgba(16,185,129,0.09));border:1px solid var(--line2)}
+#myDiaryApp .tabs{display:flex;gap:8px;margin-bottom:14px;background:#0a0d14;padding:5px;border-radius:12px;border:1px solid var(--line)}
+#myDiaryApp .tabs button{flex:1;padding:10px;border-radius:9px;background:transparent;color:var(--mut);border:0;cursor:pointer;font-weight:700;font-size:13.5px;transition:all .18s}
+#myDiaryApp .tabs button.active{background:var(--acc);color:#fff}
+
+/* Moods, Toolbar, Themes */
+#myDiaryApp .mood-row{display:flex;gap:8px;flex-wrap:wrap}
+#myDiaryApp .mood-row button{padding:8px 13px;border-radius:999px;background:#0a0d14;color:var(--txt);border:1px solid var(--line);cursor:pointer;font-weight:600;font-size:13px;transition:all .16s}
+#myDiaryApp .mood-row button:hover{transform:translateY(-1px);border-color:var(--acc)}
+#myDiaryApp .mood-row button.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+.toolbar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:8px;padding:8px 10px;border-radius:11px;background:#0a0d14;border:1px solid var(--line)}
+.tool-btn{background:rgba(255,255,255,0.06);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
+.tool-btn:hover{background:rgba(255,255,255,0.12)}
+.tool-btn.active{background:var(--acc);border-color:var(--acc);color:#fff}
+.theme-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.theme-chip{padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,0.05);color:#fff;display:inline-flex;align-items:center;gap:6px;transition:all .16s}
+.theme-chip:hover{transform:translateY(-1px)}
+.theme-chip.active{border-color:var(--cyan);background:rgba(56,189,248,0.12)}
+.theme-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+/* Stats, Heatmap, Feed & Storage Progress */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+#myDiaryApp .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;transition:transform .2s ease}
+#myDiaryApp .stat:hover{transform:translateY(-2px);border-color:var(--line2)}
+#myDiaryApp .stat b{display:block;font-size:24px;color:var(--cyan);margin-top:4px}
+.prog-track{width:100%;height:12px;border-radius:999px;background:#090c13;border:1px solid var(--line);overflow:hidden;margin-top:8px}
+.prog-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--cyan),var(--ok));transition:width .5s cubic-bezier(.22,.8,.36,1);animation:pulseBar 3s ease-in-out infinite}
+.heatmap{display:grid;grid-template-columns:repeat(15,1fr);gap:5px;margin-top:10px}
+.hm-cell{aspect-ratio:1/1;border-radius:5px;background:rgba(255,255,255,0.06);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--mut);transition:transform .14s}
+.hm-cell:hover{transform:scale(1.12)}
+.hm-cell.has-1{background:var(--acc);color:#fff}
+.hm-cell.has-2{background:var(--cyan);color:#061018;font-weight:900}
+.mood-bar-row{display:flex;align-items:center;gap:10px;margin-top:7px;font-size:12px}
+.mood-bar-track{flex:1;height:9px;border-radius:999px;background:rgba(255,255,255,0.07);overflow:hidden}
+.mood-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--cyan));transition:width .4s ease}
+#myDiaryApp .entry{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;cursor:pointer;transition:transform .18s ease,border-color .18s ease;animation:fadeSlideUp .35s ease both}
+#myDiaryApp .entry:hover{transform:translateY(-2px);border-color:var(--acc)}
+#myDiaryApp .entry.pinned{border-color:rgba(245,158,11,0.5)}
+.blur-lock{filter:blur(7px);user-select:none}
+
+/* Media & Upload */
+#myDiaryApp .media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:8px;margin-top:10px}
+#myDiaryApp .media-item{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:1/1;background:#000;border:1px solid var(--line)}
+#myDiaryApp .media-item img{width:100%;height:100%;object-fit:cover}
+#myDiaryApp .media-item button{position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,0.82);color:#fff;border:0;cursor:pointer;font-weight:800}
+#myDiaryApp .upload{border:1.5px dashed var(--line2);border-radius:12px;padding:16px;text-align:center;cursor:pointer;background:#0a0d14;transition:border-color .18s}
+#myDiaryApp .upload:hover{border-color:var(--acc)}
+#myDiaryApp .limit-note{background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.3);color:#dbeafe;border-radius:12px;padding:11px 14px;font-size:12.5px;margin-top:9px;line-height:1.6}
+
+/* Modals & Admin */
+#myDiaryApp .modal-bg{position:fixed;inset:0;background:rgba(3,6,12,.82);backdrop-filter:blur(6px);display:none;place-items:center;z-index:9999;padding:14px}
+#adminReaderModal{z-index:10003!important}
+#myDiaryApp .modal-bg.open{display:grid;animation:fadeSlideUp .22s ease both}
+#myDiaryApp .modal{background:var(--card);border:1px solid var(--line2);border-radius:18px;max-width:820px;width:96%;max-height:92vh;overflow:auto;padding:24px;position:relative}
+#adminModal .modal{max-width:1100px;width:97%;max-height:94vh}
+#adminReaderModal .modal{max-width:940px;width:96%;max-height:93vh}
+#htmlEditorCard.fullscreen-ed{position:fixed;inset:14px;z-index:10006;display:flex;flex-direction:column;background:#0d1019!important;border:1.5px solid var(--cyan)!important}
+#htmlEditorCard.fullscreen-ed #adminHtmlEditor{flex:1;min-height:0!important;height:100%}
+#myDiaryApp .modal img{width:100%;border-radius:12px;margin-top:10px}
+.close-x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.08);color:#fff;border:1px solid var(--line);cursor:pointer;font-weight:800}
+.close-x:hover{background:rgba(239,68,68,0.35)}
+#myDiaryApp .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#f8fafc;color:#0f172a;padding:11px 22px;border-radius:999px;font-weight:700;font-size:13.5px;display:none;z-index:10010;box-shadow:0 10px 28px rgba(0,0,0,0.45);max-width:90%;text-align:center}
+.status-ok{color:#34d399;font-weight:800}.status-free{color:var(--mut)}
+.admin-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--line);margin-top:8px}
+.gmail-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:6px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.28);color:#7dd3fc;font-size:11.5px;font-weight:700;margin-left:6px}
+.reader-entry{background:rgba(255,255,255,0.03);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
+.reader-entry img{max-height:420px;object-fit:contain;background:#07090f}
+#pinLockOverlay{position:fixed;inset:0;z-index:10004;background:rgba(6,8,14,0.96);backdrop-filter:blur(14px);display:none;place-items:center;padding:16px}
+#pinLockOverlay.open{display:grid}
+</style>
+<style id="mdVibrantThemeCss">
+/* ==================== VIBRANT AURORA GLASS THEME UPGRADE ==================== */
+body{
+  background:
+    radial-gradient(900px 520px at 8% -5%, rgba(99,102,241,0.28), transparent 60%),
+    radial-gradient(820px 500px at 95% 8%, rgba(6,182,212,0.24), transparent 58%),
+    radial-gradient(760px 520px at 50% 105%, rgba(236,72,153,0.18), transparent 60%),
+    #060913 !important;
+  background-attachment: fixed !important;
+}
+#myDiaryApp .card, #myDiaryApp .modal{
+  background: linear-gradient(155deg, rgba(19,25,43,0.88), rgba(11,15,28,0.92)) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(129,140,248,0.22) !important;
+  box-shadow: 0 14px 36px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.06) !important;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+#myDiaryApp .card:hover{
+  border-color: rgba(56,189,248,0.38) !important;
+}
+#myDiaryApp .btn-p{
+  background: linear-gradient(135deg, #6366f1 0%, #3b82f6 48%, #06b6d4 100%) !important;
+  border: 1px solid rgba(255,255,255,0.16) !important;
+  box-shadow: 0 8px 22px rgba(99,102,241,0.36) !important;
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease !important;
+}
+#myDiaryApp .btn-p:hover{
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+  box-shadow: 0 12px 28px rgba(6,182,212,0.42) !important;
+}
+#myDiaryApp .btn-g{
+  background: rgba(255,255,255,0.06) !important;
+  border: 1px solid rgba(148,163,184,0.22) !important;
+  transition: transform .15s ease, border-color .15s ease, background .15s ease !important;
+}
+#myDiaryApp .btn-g:hover{
+  background: rgba(56,189,248,0.14) !important;
+  border-color: rgba(56,189,248,0.45) !important;
+  transform: translateY(-1px);
+}
+#myDiaryApp .pill, #myDiaryApp .vip-badge{
+  background: linear-gradient(135deg, rgba(99,102,241,0.28), rgba(6,182,212,0.24)) !important;
+  border: 1px solid rgba(56,189,248,0.38) !important;
+  color: #e0f2fe !important;
+  box-shadow: 0 0 14px rgba(56,189,248,0.18);
+}
+#myDiaryApp .free-banner{
+  background: linear-gradient(135deg, rgba(99,102,241,0.22), rgba(236,72,153,0.14), rgba(16,185,129,0.16)) !important;
+  border: 1px solid rgba(56,189,248,0.34) !important;
+  box-shadow: 0 10px 26px rgba(99,102,241,0.16);
+}
+#myDiaryApp .stat{
+  background: linear-gradient(145deg, rgba(255,255,255,0.055), rgba(99,102,241,0.08)) !important;
+  border: 1px solid rgba(129,140,248,0.22) !important;
+}
+#myDiaryApp .prog-track, .gd-prog-track{
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.08);
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+#myDiaryApp .prog-fill, .gd-prog-fill{
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #38bdf8, #10b981, #ec4899);
+  background-size: 220% 100%;
+  animation: mdVibrantBar 4s ease infinite;
+  transition: width .45s ease;
+}
+.gd-prog-fill.gd-emerald{
+  background: linear-gradient(90deg, #10b981, #06b6d4, #34d399);
+  background-size: 200% 100%;
+}
+.gd-prog-fill.gd-cloud{
+  background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
+  background-size: 200% 100%;
+}
+@keyframes mdVibrantBar{
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+.gd-attached-chip{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(16,185,129,0.14);
+  border: 1px solid rgba(16,185,129,0.4);
+  color: #6ee7b7;
+}
+.admin-user-prog-wrap{
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.admin-prog-row{
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 9px;
+  padding: 7px 10px;
+}
+.admin-prog-head{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  margin-bottom: 4px;
+}
+
+/* ==================== BLOGSPOT-STYLE PAST DIARY CARDS ==================== */
+#myDiaryApp #posts{
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+#myDiaryApp .entry.blog-post-card{
+  margin-top: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px !important;
+  border: 1px solid rgba(129,140,248,0.24) !important;
+  background: linear-gradient(160deg, rgba(19,26,46,0.94), rgba(10,14,26,0.96)) !important;
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease !important;
+}
+#myDiaryApp .entry.blog-post-card:hover{
+  transform: translateY(-4px);
+  border-color: rgba(56,189,248,0.55) !important;
+  box-shadow: 0 18px 36px rgba(6,182,212,0.18) !important;
+}
+.bp-cover{
+  position: relative;
+  height: 152px;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bp-cover img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.bp-cover-emoji{
+  font-size: 46px;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,0.45));
+}
+.bp-post-no{
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(6,9,19,0.78);
+  color: #38bdf8;
+  border: 1px solid rgba(56,189,248,0.45);
+  backdrop-filter: blur(6px);
+}
+.bp-date-badge{
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(6,9,19,0.78);
+  color: #e2e8f0;
+  border: 1px solid rgba(255,255,255,0.16);
+}
+.bp-body{
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.bp-tags{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.bp-tag{
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(99,102,241,0.2);
+  color: #c7d2fe;
+  border: 1px solid rgba(129,140,248,0.34);
+}
+.bp-title{
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #f8fafc;
+  margin: 0 0 6px;
+}
+.bp-excerpt{
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--mut,#94a3b8);
+  margin: 0 0 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+.bp-footer{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  font-size: 11.5px;
+  color: var(--mut,#94a3b8);
+}
+.bp-read-btn{
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+.tg-contact-btn{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #e0f2fe !important;
+  background: linear-gradient(135deg, #0284c7, #38bdf8) !important;
+  border: 1px solid rgba(255,255,255,0.22);
+  box-shadow: 0 4px 14px rgba(14,165,233,0.34);
+  transition: transform .15s ease, filter .15s ease;
+}
+.tg-contact-btn:hover{
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+.session-online-pill{
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(16,185,129,0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(16,185,129,0.42);
+}
+
+/* ==================== LIVE FLOATING DIARY PAGES, PENS & BUBBLES ==================== */
+#myDiaryApp{position:relative;z-index:2}
+#mdFloatingBg{
+  position:fixed;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  z-index:0;
+}
+.md-float-item{
+  position:absolute;
+  bottom:-90px;
+  user-select:none;
+  will-change:transform,opacity;
+  animation:mdFloatUp var(--dur,16s) linear infinite;
+  animation-delay:var(--delay,0s);
+  opacity:0;
+}
+.md-float-icon{
+  font-size:var(--sz,26px);
+  filter:drop-shadow(0 6px 16px rgba(0,0,0,0.35));
+}
+.md-float-bubble{
+  width:var(--sz,28px);
+  height:var(--sz,28px);
+  border-radius:50%;
+  background:radial-gradient(circle at 30% 30%, rgba(255,255,255,0.45), rgba(56,189,248,0.16) 55%, rgba(168,85,247,0.08));
+  border:1px solid rgba(255,255,255,0.22);
+  box-shadow:inset 0 0 10px rgba(255,255,255,0.18), 0 0 18px rgba(56,189,248,0.16);
+}
+@keyframes mdFloatUp{
+  0%{transform:translate3d(0,0,0) rotate(0deg) scale(0.85);opacity:0}
+  12%{opacity:var(--op,0.28)}
+  50%{transform:translate3d(var(--drift,28px),-52vh,0) rotate(var(--rot,16deg)) scale(1.04);opacity:var(--op,0.28)}
+  88%{opacity:var(--op,0.22)}
+  100%{transform:translate3d(calc(var(--drift,28px) * -0.6),-118vh,0) rotate(calc(var(--rot,16deg) * 2)) scale(0.95);opacity:0}
+}
+</style>
+</head>
+<body>
+<div id="mdFloatingBg" aria-hidden="true"></div>
+<div id="myDiaryApp"><div class="wrap">
+  <!-- TOPBAR -->
+  <div class="topbar anim-rise">
+    <div id="brandLogo" class="brand-logo" onclick="mdLogoTap()" title="Make It Yours"><span class="brand-mark"></span>Make It <span class="brand-grad">Yours.</span></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span class="pill" id="topLivePill"><span class="live-dot" style="width:7px;height:7px"></span><span id="topVisitorMini">104,820+</span> Visits</span>
+      <button id="topSoundBtn" class="btn btn-g btn-sm hidden" onclick="mdCycleAmbient()">Sound: Off</button>
+      <button id="topLockBtn" class="btn btn-g btn-sm hidden" onclick="mdTriggerPinLock()">Lock</button>
+      <a href="https://t.me/UISyntax" target="_blank" rel="noopener" class="tg-contact-btn" title="Contact Admin on Telegram">✈️ @UISyntax</a>
+      <button id="topNotifBtn" class="btn btn-g btn-sm hidden" onclick="mdEnableNotifications()">🔔 Alerts</button>
+      <button id="topAdminBtn" class="btn btn-g btn-sm hidden" onclick="mdOpenAdmin()">Admin</button>
+    </div>
+  </div>
+
+  <!-- LANDING + AUTH SCREEN -->
+  <div id="authScreen">
+    <!-- OPENING WORDS ABOVE -->
+    <section class="hero-section anim-rise">
+      <div class="live-counter-bar anim-float">
+        <span class="live-dot"></span>
+        <span><b id="liveVisitCount">104,826</b> total visitors &amp; growing live</span>
+        <span style="opacity:.45">•</span>
+        <span><b id="liveActiveCount">318</b> writing now</span>
+      </div>
+      <h1 class="hero-title">A quiet, private cloud journal built for <span class="brand-grad">everyday clarity.</span></h1>
+      <p class="hero-sub">Every feature is unlocked free for everyone — themes, voice notes, ambient sound, PIN lock, analytics, and memory cards — with a 2-photo daily limit. Sign in with Google or a 5-digit code.</p>
+
+      <div class="hero-metrics">
+        <div class="metric-box"><b id="metricVisits">104.8K+</b><span>Total Website Visits</span></div>
+        <div class="metric-box"><b>All Free</b><span>2 Photos/Day Limit</span></div>
+        <div class="metric-box"><b>Private</b><span>PIN &amp; Blur Protected</span></div>
+      </div>
+    </section>
+
+    <!-- LIVE SLIDING CAROUSEL & INTERACTIVE SHOWCASE -->
+    <section class="slider-shell anim-rise">
+      <div class="slider-top">
+        <div class="showcase-tabs" id="showcaseTabs" style="margin-bottom:0;border-bottom:0;padding-bottom:0">
+          <button type="button" class="sc-tab active" onclick="mdGoSlide(0,this)">1. Sliding Journal</button>
+          <button type="button" class="sc-tab" onclick="mdGoSlide(1,this)">2. Mood &amp; Streak</button>
+          <button type="button" class="sc-tab" onclick="mdGoSlide(2,this)">3. Privacy &amp; Audio</button>
+          <button type="button" class="sc-tab" onclick="mdGoSlide(3,this)">4. Google + 5-Digit Code</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" class="btn btn-g btn-sm" onclick="mdPrevSlide()">← Prev</button>
+          <div class="slide-dots" id="slideDots">
+            <button type="button" class="s-dot active" onclick="mdGoSlide(0)"></button>
+            <button type="button" class="s-dot" onclick="mdGoSlide(1)"></button>
+            <button type="button" class="s-dot" onclick="mdGoSlide(2)"></button>
+            <button type="button" class="s-dot" onclick="mdGoSlide(3)"></button>
+          </div>
+          <button type="button" class="btn btn-g btn-sm" onclick="mdNextSlide()">Next →</button>
+        </div>
+      </div>
+
+      <div class="slider-viewport">
+        <div class="slider-track" id="sliderTrack">
+          <!-- Slide 0 -->
+          <div class="slide-item">
+            <div>
+              <span class="pill" style="margin-bottom:10px">Free for Everyone • 2 Photos/Day</span>
+              <h3 style="margin:0 0 8px;font-size:21px">Write without friction, on any phone or desktop.</h3>
+              <p style="margin:0 0 14px;color:var(--mut);font-size:14.5px;line-height:1.7">Log daily thoughts, attach up to 2 photos per day, insert timestamps or checklists, and switch workspace themes freely.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-p btn-sm" onclick="document.getElementById('authCard').scrollIntoView({behavior:'smooth'})">Get Started Free ↓</button>
+                <button type="button" class="btn btn-g btn-sm" onclick="mdSwitch('login');document.getElementById('authCard').scrollIntoView({behavior:'smooth'})">Sign In with Code</button>
+              </div>
+            </div>
+            <div class="demo-window">
+              <div class="demo-dots"><i></i><i></i><i></i></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut)">
+                <b style="color:var(--txt)">Live Mood &amp; Entry Preview</b>
+                <span>Today</span>
+              </div>
+              <div class="demo-chip-row" id="demoMoodRow">
+                <span class="demo-chip sel" onclick="mdDemoMood(this,'Productive','Finished key milestones early and stayed focused all afternoon.')">Productive</span>
+                <span class="demo-chip" onclick="mdDemoMood(this,'Peaceful','Took an evening walk without notifications. Mind feels completely clear.')">Peaceful</span>
+                <span class="demo-chip" onclick="mdDemoMood(this,'Grateful','Long conversation with family today — simple moments matter the most.')">Grateful</span>
+              </div>
+              <div id="scDemoBody" style="font-size:13.5px;color:#cbd5e1;line-height:1.65;background:rgba(255,255,255,0.03);padding:12px;border-radius:10px;border:1px solid var(--line)">Finished key milestones early and stayed focused all afternoon.</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:11.5px;color:var(--mut)">
+                <span id="scDemoStatus">Status: Cloud Synced</span>
+                <button type="button" class="tool-btn" onclick="document.getElementById('scDemoBody').classList.toggle('blur-lock')">Toggle Blur</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 1 -->
+          <div class="slide-item">
+            <div>
+              <span class="pill" style="margin-bottom:10px">Analytics Included</span>
+              <h3 style="margin:0 0 8px;font-size:21px">Track writing streaks and emotional patterns.</h3>
+              <p style="margin:0 0 14px;color:var(--mut);font-size:14.5px;line-height:1.7">View your 30-day activity heatmap, total words, streaks, and mood breakdown chart in real time.</p>
+              <div class="row" style="max-width:340px">
+                <div class="metric-box" style="padding:10px"><b>30d</b><span>Heatmap</span></div>
+                <div class="metric-box" style="padding:10px"><b>8</b><span>Moods</span></div>
+              </div>
+            </div>
+            <div class="demo-window">
+              <div style="font-size:12px;color:var(--mut);font-weight:700">SAMPLE MOOD DISTRIBUTION</div>
+              <div class="mood-bar-row"><span style="width:82px">Productive</span><div class="mood-bar-track"><div class="mood-bar-fill" style="width:82%"></div></div><b>82%</b></div>
+              <div class="mood-bar-row"><span style="width:82px">Peaceful</span><div class="mood-bar-track"><div class="mood-bar-fill" style="width:64%"></div></div><b>64%</b></div>
+              <div class="mood-bar-row"><span style="width:82px">Grateful</span><div class="mood-bar-track"><div class="mood-bar-fill" style="width:55%"></div></div><b>55%</b></div>
+            </div>
+          </div>
+
+          <!-- Slide 2 -->
+          <div class="slide-item">
+            <div>
+              <span class="pill" style="margin-bottom:10px">Voice • Audio • PIN</span>
+              <h3 style="margin:0 0 8px;font-size:21px">Hindi/EN Voice typing, ambient sound &amp; PIN lock.</h3>
+              <p style="margin:0 0 14px;color:var(--mut);font-size:14.5px;line-height:1.7">Dictate entries in Hindi or English, play calm focus tones, lock your diary with a 4-digit PIN, and export PNG memory cards.</p>
+              <button type="button" class="btn btn-p btn-sm" onclick="document.getElementById('authCard').scrollIntoView({behavior:'smooth'})">Try All Tools Free ↓</button>
+            </div>
+            <div class="demo-window">
+              <div style="font-size:13px;font-weight:700;margin-bottom:8px">Included Free Tools</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:var(--mut)">
+                <div class="pill">Voice Typing (hi-IN / en-US)</div>
+                <div class="pill">Ambient Focus Synth</div>
+                <div class="pill">4-Digit PIN &amp; Blur</div>
+                <div class="pill">PNG Memory Card</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 3 -->
+          <div class="slide-item">
+            <div>
+              <span class="pill" style="margin-bottom:10px">Google + Secret Code</span>
+              <h3 style="margin:0 0 8px;font-size:21px">Same name, multiple codes — or sign in with Google.</h3>
+              <p style="margin:0 0 14px;color:var(--mut);font-size:14.5px;line-height:1.7">Google sign-in automatically assigns a 5-digit code and logs your Gmail for admin visibility. Manual sign-up also supports unique codes per account.</p>
+              <button type="button" class="btn btn-p btn-sm" onclick="document.getElementById('authCard').scrollIntoView({behavior:'smooth'})">Create or Sign In Below ↓</button>
+            </div>
+            <div class="demo-window">
+              <div style="font-size:12px;color:var(--mut);font-weight:700">ACCOUNT &amp; ACCESS</div>
+              <p style="margin:8px 0 0;font-size:13px;color:#cbd5e1">Every member gets an isolated space and a 5-character code for fast multi-device access.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REGISTER & LOGIN BELOW -->
+    <section class="auth-wrapper anim-rise" id="authCard">
+      <div class="auth-heading">
+        <h2>Open Your Personal Space</h2>
+        <p>Continue with Google for instant sync, or create a private 5-digit access code.</p>
+      </div>
+      <div class="card">
+        <div class="tabs">
+          <button id="tabNew" class="active" onclick="mdSwitch('new')">Create Account</button>
+          <button id="tabLogin" onclick="mdSwitch('login')">Sign In</button>
+        </div>
+
+        <div id="termsConsentWrap" style="margin:0 0 12px;padding:10px 12px;border-radius:11px;border:1px solid var(--line2,rgba(255,255,255,0.16));background:rgba(99,102,241,0.06);display:flex;align-items:flex-start;gap:9px;font-size:12.5px;line-height:1.5">
+          <input type="checkbox" id="termsAgreeCheck" style="width:18px;height:18px;margin-top:2px;accent-color:var(--acc,#6366f1);cursor:pointer;flex-shrink:0">
+          <label for="termsAgreeCheck" style="margin:0;cursor:pointer;font-weight:600;color:var(--txt,#f3f5f9)">
+            I agree to the <a href="#" onclick="event.preventDefault();mdOpenTermsModal()" style="color:var(--cyan,#38bdf8);text-decoration:underline">Terms &amp; Conditions</a> and allow owner notifications &amp; announcements (required to enter diary).
+          </label>
+        </div>
+        <button type="button" id="googleAuthBtn" class="btn btn-google" onclick="mdGoogleLogin()">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          Continue with Google
+        </button>
+
+        <div class="divider-or">or use name &amp; 5-digit code</div>
+
+        <div id="newBox">
+          <label>Your Name</label>
+          <input id="newName" placeholder="e.g. Amit" onkeydown="if(event.key==='Enter') mdCreate()">
+          <label>Tag / Emoji (Optional)</label>
+          <input id="newEmoji" placeholder="e.g. ✍️" onkeydown="if(event.key==='Enter') mdCreate()">
+          <button id="createBtn" class="btn btn-p" onclick="mdCreate()" style="margin-top:14px">Create My Space</button>
+          <div id="newCodeBox" class="hidden" style="text-align:center;margin-top:14px;border:1px dashed var(--cyan);padding:14px;border-radius:12px;background:rgba(56,189,248,0.06)">
+            <div style="font-size:11px;font-weight:800;color:var(--mut)">YOUR 5-DIGIT SECRET CODE</div>
+            <div id="newCodeText" style="font-size:32px;font-weight:900;letter-spacing:7px;color:var(--cyan);margin:4px 0">-----</div>
+            <div class="row" style="margin-top:10px">
+              <button class="btn btn-g" onclick="mdCopyCode()">Copy Code</button>
+              <button class="btn btn-p" onclick="mdEnter()">Enter Space →</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="loginBox" class="hidden">
+          <label>Your Name (Optional — Code alone works)</label>
+          <input id="loginName" placeholder="Apna naam likhein">
+          <label>Your 5-Digit Code</label>
+          <input id="loginCode" maxlength="5" placeholder="XXXXX" style="letter-spacing:6px;text-align:center;font-weight:900;font-size:20px;text-transform:uppercase" onkeydown="if(event.key==='Enter') mdLogin()">
+          <button id="loginBtn" class="btn btn-p" onclick="mdLogin()" style="margin-top:14px">Unlock My Diaries</button>
+          <div id="loginError" style="color:#fca5a5;display:none;margin-top:10px;font-size:13px;font-weight:700">Wrong name or code. Dobara check karein.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- DASHBOARD SCREEN -->
+  <div id="dashScreen" class="hidden" style="margin-top:18px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <b id="dashName" style="font-size:22px">User</b>
+          <span id="dashBadge" class="vip-badge">ALL FEATURES FREE</span>
+        </div>
+        <div id="dashMeta" style="font-size:12.5px;color:var(--mut);margin-top:2px"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-g btn-sm" onclick="mdThrowback()">Throwback</button>
+        <button class="btn btn-g btn-sm" onclick="mdToggleSection('analyticsBox')">Analytics</button>
+        <button class="btn btn-g btn-sm" onclick="mdToggleSection('themeStudioBox')">Themes</button>
+        <a href="https://t.me/UISyntax" target="_blank" rel="noopener" class="btn btn-g btn-sm" style="text-decoration:none">✈️ Contact Admin</a>
+        <button class="btn btn-g btn-sm" onclick="mdOpenPinSetup()">PIN</button>
+        <button class="btn btn-g btn-sm" onclick="mdExport()">Backup</button>
+        <button class="btn btn-g btn-sm" onclick="document.getElementById('restoreInput').click()">Restore</button>
+        <input id="restoreInput" type="file" accept=".json" style="display:none" onchange="mdRestoreBackup(event)">
+        <button class="btn btn-d btn-sm" onclick="mdLogout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="free-banner">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--cyan)">ALL FEATURES UNLOCKED FOR EVERYONE</div>
+          <div style="font-size:15px;font-weight:800;margin-top:2px">Themes, Voice Diary, Ambient Audio, PIN Lock &amp; Memory Cards are free — 2 photos/day limit applies.</div>
+        </div>
+        <button id="vipQuickAdminBtn" class="btn btn-p btn-sm hidden" onclick="mdOpenAdmin()">Owner Admin</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat"><div style="font-size:11px;color:var(--mut);font-weight:700">TOTAL DIARIES</div><b id="stTotal">0</b></div>
+      <div class="stat"><div style="font-size:11px;color:var(--mut);font-weight:700">WRITING STREAK</div><b id="stStreak">0d</b></div>
+      <div class="stat"><div style="font-size:11px;color:var(--mut);font-weight:700">WORDS WRITTEN</div><b id="stWords">0</b></div>
+      <div class="stat"><div style="font-size:11px;color:var(--mut);font-weight:700">PHOTOS SAVED</div><b id="stPhotos">0</b></div>
+    </div>
+
+    <!-- OWNER BROADCAST NOTIFICATION BANNER -->
+    <div id="mdBroadcastBanner" class="card hidden" style="margin-top:12px;border-color:rgba(56,189,248,0.45);background:linear-gradient(135deg,rgba(99,102,241,0.14),rgba(56,189,248,0.08))">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+        <div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--cyan,#38bdf8)">📢 ANNOUNCEMENT FROM OWNER</div>
+          <b id="mdBroadcastTitle" style="font-size:15px;display:block;margin-top:3px">Notice</b>
+          <div id="mdBroadcastMsg" style="font-size:13px;line-height:1.6;margin-top:4px;white-space:pre-wrap"></div>
+          <div id="mdBroadcastTime" style="font-size:11px;color:var(--mut);margin-top:6px"></div>
+        </div>
+        <button class="btn btn-g btn-sm" onclick="mdDismissBroadcast()">Mark as Read</button>
+      </div>
+    </div>
+
+<div id="themeStudioBox" class="card hidden" style="margin-top:12px">
+      <b>Workspace Themes (Free)</b>
+      <div class="theme-strip" id="themeStrip"></div>
+    </div>
+
+    <div id="analyticsBox" class="card hidden" style="margin-top:12px">
+      <b>Mood Insights &amp; 30-Day Activity Heatmap (Free)</b>
+      <div id="analyticsContent" class="grid" style="margin-top:12px">
+        <div>
+          <div style="font-size:12px;color:var(--mut);font-weight:700">LAST 30 DAYS</div>
+          <div class="heatmap" id="heatmapGrid"></div>
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--mut);font-weight:700">MOOD BREAKDOWN</div>
+          <div id="moodBars" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div>
+          <h2 id="todayTitle" style="margin:0;font-size:21px">Today's Entry</h2>
+          <span id="todayStatus" class="pill" style="margin-top:6px">Ready to write</span>
+        </div>
+        <button class="btn btn-g btn-sm" onclick="mdInspirePrompt()">Writing Prompt</button>
+      </div>
+      <div id="promptBox" class="hidden" style="margin-top:10px;padding:10px 14px;border-radius:10px;background:rgba(99,102,241,0.12);border-left:3px solid var(--cyan);font-size:13px;color:#e2e8f0;cursor:pointer"></div>
+
+      <div class="row" style="margin-top:6px">
+        <div><label>Entry Date</label><input id="diaryDate" type="date"></div>
+        <div style="flex:2"><label>Title</label><input id="diaryTitle" placeholder="Aaj ka din kaisa tha..."></div>
+      </div>
+
+      <label>Mood (All Free)</label>
+      <div class="mood-row" id="moodRow">
+        <button type="button" onclick="mdPickMood('Amazing')">Amazing</button>
+        <button type="button" onclick="mdPickMood('Good')">Good</button>
+        <button type="button" onclick="mdPickMood('Okay')">Okay</button>
+        <button type="button" onclick="mdPickMood('Low')">Low</button>
+        <button type="button" onclick="mdPickMood('Productive')">Productive</button>
+        <button type="button" onclick="mdPickMood('Motivated')">Motivated</button>
+        <button type="button" onclick="mdPickMood('Grateful')">Grateful</button>
+        <button type="button" onclick="mdPickMood('Peaceful')">Peaceful</button>
+      </div>
+
+      <label>Write Your Diary</label>
+      <div class="toolbar">
+        <button type="button" class="tool-btn" onclick="mdInsertStamp()">Timestamp</button>
+        <button type="button" class="tool-btn" onclick="mdInsertTask()">Checklist</button>
+        <button type="button" id="voiceBtn" class="tool-btn" onclick="mdToggleVoice()">Voice (Free)</button>
+        <button type="button" id="voiceLangBtn" class="tool-btn" onclick="mdToggleVoiceLang()">Lang: hi-IN</button>
+        <button type="button" id="pinEntryBtn" class="tool-btn" onclick="mdToggleEntryFlag('pinned')">Pin: Off</button>
+        <button type="button" id="lockEntryBtn" class="tool-btn" onclick="mdToggleEntryFlag('locked')">Private Blur: Off</button>
+        <span id="liveWordCount" style="margin-left:auto;font-size:11.5px;color:var(--mut);font-weight:700">0 words</span>
+      </div>
+      <textarea id="diaryText" oninput="mdUpdateWordCount()" placeholder="Aaj kya hua? Dil se likho..."></textarea>
+
+      <label id="photoLabel">Add Photos (Max 2 Photos Per Day)</label>
+      <div class="upload" onclick="document.getElementById('mediaInput').click()">
+        <div id="uploadPromptText" style="font-size:13.5px;font-weight:700">Click to attach Photos (Max 2 per day)</div>
+        <input id="mediaInput" type="file" accept="image/*" multiple style="display:none" onchange="mdAddMedia(event)">
+      </div>
+      <div id="uploadLimitBanner" class="limit-note">All features are free for everyone — limit is strictly <b>2 photos per day</b>.</div>
+      <div class="media-grid" id="mediaPreview"></div>
+
+      <div class="row" style="margin-top:14px">
+        <button id="saveBtn" class="btn btn-p" onclick="mdSave()">Save Entry</button>
+        <button class="btn btn-g" style="max-width:150px" onclick="mdClear()">Clear</button>
+      </div>
+      <p id="saveMsg" style="font-size:12.5px;color:var(--cyan);margin-top:8px;font-weight:700"></p>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+      <input id="searchInput" placeholder="Search your entries..." oninput="mdRender()" style="flex:2;min-width:200px">
+      <select id="filterMood" onchange="mdRender()" style="flex:1;max-width:170px"><option value="">All Moods</option><option>Amazing</option><option>Good</option><option>Okay</option><option>Low</option><option>Productive</option><option>Motivated</option><option>Grateful</option><option>Peaceful</option></select>
+      <select id="filterMode" onchange="mdRender()" style="flex:1;max-width:160px"><option value="all">All Entries</option><option value="pinned">Pinned Only</option><option value="photos">With Photos</option></select>
+      <select id="sortOrder" onchange="mdRender()" style="flex:1;max-width:150px"><option value="newest">Newest First</option><option value="oldest">Oldest First</option></select>
+    </div>
+
+    <h3 style="margin:18px 0 6px">My Diaries — <span id="myCount" style="color:var(--cyan)">0</span></h3>
+    <div id="posts"></div>
+  </div>
+
+  <!-- VIEW MODAL -->
+  <div class="modal-bg" id="viewModal" onclick="if(event.target===this) mdCloseModal()">
+    <div class="modal">
+      <button class="close-x" onclick="mdCloseModal()">✕</button>
+      <div id="vBadges" style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap"></div>
+      <h2 id="vTitle" style="margin:0 36px 4px 0"></h2>
+      <div id="vDate" style="font-size:12.5px;color:var(--mut)"></div>
+      <div id="vMedia"></div>
+      <p id="vText" style="white-space:pre-wrap;line-height:1.85;margin-top:12px;font-size:15px"></p>
+      <div class="row" style="margin-top:16px;flex-wrap:wrap">
+        <button id="vReadBtn" class="btn btn-p" onclick="mdToggleReadAloud()">Read Aloud</button>
+        <button class="btn btn-gold" onclick="mdDownloadMemoryCard()">Memory Card (Free)</button>
+        <button class="btn btn-g" onclick="mdEditFromModal()">Edit</button>
+        <button class="btn btn-d" onclick="mdDeleteFromModal()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN SETUP MODAL -->
+  <div class="modal-bg" id="pinSetupModal" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="modal" style="max-width:420px">
+      <button class="close-x" onclick="document.getElementById('pinSetupModal').classList.remove('open')">✕</button>
+      <h2 style="margin-top:0">Secret Diary PIN (Free)</h2>
+      <p style="font-size:13px;color:var(--mut)">4-digit PIN set karein. Khali chhod kar save karne par PIN hat jayega.</p>
+      <label>New 4-Digit PIN</label>
+      <input id="pinSetupInput" maxlength="4" type="password" inputmode="numeric" placeholder="1234" style="text-align:center;font-size:24px;letter-spacing:10px;font-weight:900">
+      <button class="btn btn-p" style="margin-top:14px" onclick="mdSavePin()">Save Secret PIN</button>
+    </div>
+  </div>
+
+  <!-- ADMIN MODAL -->
+  <div class="modal-bg" id="adminModal" onclick="if(event.target===this) mdCloseAdmin()">
+    <div class="modal">
+      <button class="close-x" onclick="mdCloseAdmin()">✕</button>
+      <h2 style="margin-top:0">Admin Control Center <span class="pill" style="font-size:11px">v10.0</span></h2>
+      <div id="adminLogin">
+        <label>Admin Password</label>
+        <input id="adminPass" type="password" placeholder="Admin Password" onkeydown="if(event.key==='Enter') mdCheckAdmin()">
+        <button class="btn btn-p" onclick="mdCheckAdmin()" style="margin-top:12px">Unlock Admin</button>
+        <p style="font-size:12px;color:var(--mut)">Owner access only.</p>
+      </div>
+      <div id="adminPanel" class="hidden">
+        <div class="stats-grid" style="margin-top:8px">
+          <div class="stat"><div>Total Users</div><b id="aUsers">0</b></div>
+          <div class="stat"><div>Google Accounts</div><b id="aGoogleUsers" style="color:var(--ok)">0</b></div>
+          <div class="stat"><div>Total Entries</div><b id="aEntries">0</b></div>
+          <div class="stat"><div>Storage Used</div><b id="aStoragePct">0.00%</b></div>
+        </div>
+
+        <!-- STORAGE USAGE PROGRESS BAR -->
+        <div class="card" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <b>Cloud Storage Usage Progress Bar</b>
+            <span class="pill" id="aStorageRatio">0 MB / 2,048 MB</span>
+          </div>
+          <p id="aStorage" style="font-size:13px;line-height:1.7;margin:8px 0">Checking connected datastores...</p>
+          <div class="prog-track"><div class="prog-fill" id="aStorageBar"></div></div>
+          <div id="aDbList" style="margin-top:12px;font-size:12px"></div>
+          <label>Add Extra Storage Database — Firebase (+1 GB) or Appwrite Cloud (+2 GB)</label>
+          <textarea id="newDbConfigInput" style="min-height:85px;font-family:monospace;font-size:12px" placeholder="Paste Firebase config { apiKey, projectId } (+1 GB) OR Appwrite config { endpoint, projectId, databaseId, collectionId } / Appwrite script snippet (+2 GB)"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button class="btn btn-p" onclick="mdAddExtraDb()">Add Extra Storage DB (+1 GB / +2 GB)</button>
+            <button class="btn btn-g" onclick="mdRefreshAdmin()">Refresh Storage &amp; Users</button>
+          </div>
+        </div>
+
+        <!-- STEALTH TOGGLE -->
+        <div class="card" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+            <div>
+              <b>Top Admin Button Visibility</b>
+              <div style="font-size:12px;color:var(--mut);margin-top:3px">Default hidden. Open via 5 taps on logo, Ctrl+Shift+A, or Owner Code.</div>
+            </div>
+            <button id="stealthToggleBtn" class="btn btn-gold btn-sm" onclick="mdToggleHideAdminBtn()">Admin Button: HIDDEN</button>
+          </div>
+        </div>
+
+        <!-- OWNER BROADCAST NOTIFICATION TO OPTED-IN USERS -->
+        <div class="card" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <b>📢 Broadcast Notification (Terms-Accepted Users)</b>
+            <span class="pill" id="aOptInCount">Opted-in: 0</span>
+          </div>
+          <label>Notification Title</label>
+          <input id="broadcastTitleInput" placeholder="e.g. New Update Live! Check Out Today's Prompt">
+          <label>Notification Message</label>
+          <textarea id="broadcastMsgInput" style="min-height:75px" placeholder="Write announcement for all users who ticked Terms &amp; Conditions..."></textarea>
+          <div class="row" style="margin-top:8px">
+            <button class="btn btn-p" onclick="mdSendBroadcast()">Send Broadcast to All Users</button>
+            <button class="btn btn-d" style="max-width:180px" onclick="mdClearBroadcast()">Clear Broadcast</button>
+          </div>
+          <div id="aBroadcastStatus" style="font-size:12px;color:var(--mut);margin-top:8px"></div>
+        </div>
+
+        <!-- USERS, GMAIL, READER & DELETE USER CODE -->
+        <div class="card" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <b>Users (Name, Code &amp; Gmail), Reader &amp; Delete</b>
+            <button class="btn btn-p btn-sm" onclick="mdOpenAllDiariesReader()">Read All Diaries</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <input id="adminUserSearch" placeholder="Search by Name, 5-Digit Code, or Gmail..." oninput="mdRenderAdminUsers()">
+            <button class="btn btn-d" style="max-width:220px" onclick="mdDeleteByCodePrompt()">Delete User by Code</button>
+          </div>
+          <div id="aUserList" style="margin-top:10px;font-size:13px;max-height:420px;overflow:auto">Loading users...</div>
+        </div>
+
+        <!-- LIVE HTML EDITOR -->
+        <div class="card" id="htmlEditorCard" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <b>Live HTML Editor &amp; File Importer <span id="htmlSizeBadge" class="pill" style="margin-left:6px">0 KB</span></b>
+            <button id="fullscreenEdBtn" class="btn btn-g btn-sm" onclick="mdToggleFullscreenEditor()">Fullscreen Editor</button>
+          </div>
+          <p id="cloudHtmlStatus" style="font-size:12px;color:var(--mut);margin:6px 0">Import .html directly ya neeche edit karke live push karein.</p>
+          <input id="htmlFileImport" type="file" accept=".html,.htm" style="display:none" onchange="mdImportAndImplementHtml(event)">
+          <div class="row" style="margin:8px 0;flex-wrap:wrap">
+            <button class="btn btn-gold" onclick="document.getElementById('htmlFileImport').click()">Import HTML &amp; Implement Live</button>
+            <button class="btn btn-g" onclick="mdLoadCurrentHtml()">Load Current HTML</button>
+          </div>
+          <textarea id="adminHtmlEditor" oninput="mdUpdateHtmlSizeBadge()" style="min-height:340px;font-family:monospace;font-size:13px;line-height:1.5" placeholder="Click Load Current HTML ya direct .html import karein..."></textarea>
+          <div class="row" style="margin-top:10px;flex-wrap:wrap">
+            <button class="btn btn-p" onclick="mdImplementHtml()">Implement Live</button>
+            <button class="btn btn-g" onclick="mdDownloadHtml()">Download index.html</button>
+            <button class="btn btn-d" onclick="mdResetCustomHtml()">Clear Cloud Override</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN READER MODAL -->
+  <div class="modal-bg" id="adminReaderModal" onclick="if(event.target===this) mdCloseAdminReader()">
+    <div class="modal">
+      <button class="close-x" onclick="mdCloseAdminReader()">✕</button>
+      <h2 id="arTitle" style="margin:0 36px 4px 0">User Diaries</h2>
+      <div id="arMeta" style="font-size:12.5px;color:var(--cyan);margin-bottom:12px;font-weight:700"></div>
+      <div class="row" style="margin-bottom:10px;flex-wrap:wrap">
+        <input id="arSearch" placeholder="Search title, date, user, or text..." oninput="mdRenderAdminReader()" style="flex:2;min-width:200px">
+        <button class="btn btn-g btn-sm" style="max-width:150px" onclick="mdStopSpeech()">Stop Audio</button>
+      </div>
+      <div id="arList">Loading diaries...</div>
+    </div>
+  </div>
+
+  <!-- TERMS & CONDITIONS MODAL -->
+  <div class="modal-bg" id="termsModal" onclick="if(event.target===this) mdCloseTermsModal()">
+    <div class="modal" style="max-width:560px">
+      <button class="close-x" onclick="mdCloseTermsModal()">✕</button>
+      <h2 style="margin:0 36px 10px 0">Terms &amp; Conditions &amp; Notifications</h2>
+      <div style="font-size:13px;line-height:1.7;color:var(--mut);max-height:55vh;overflow:auto">
+        <p><b>1. Private Diary Access:</b> Your diary entries are stored in your isolated personal space with cloud sync.</p>
+        <p><b>2. Owner Broadcast Notifications:</b> By ticking the agreement box before entering, you consent to receive important announcements, updates, and broadcast notifications from the site owner inside your diary dashboard (and via browser notification if enabled).</p>
+        <p><b>3. User Responsibility:</b> Keep your 5-digit secret code safe and maintain backups for critical entries.</p>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn btn-p" onclick="mdAcceptAndCloseTerms()">I Agree &amp; Close</button>
+        <button class="btn btn-g" onclick="mdCloseTermsModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN OVERLAY -->
+  <div id="pinLockOverlay">
+    <div class="card" style="max-width:380px;width:100%;text-align:center;position:relative">
+      <button id="pinOverlayCancel" class="close-x hidden" onclick="mdCancelPinUnlock()">✕</button>
+      <h2 id="pinLockHeading" style="margin:6px 0 4px">Diary Locked</h2>
+      <p id="pinLockSub" style="font-size:13px;color:var(--mut);margin:0 0 14px">Enter your 4-digit Secret PIN</p>
+      <input id="pinUnlockInput" type="password" maxlength="5" placeholder="••••" style="text-align:center;font-size:26px;letter-spacing:10px;font-weight:900;text-transform:uppercase" onkeydown="if(event.key==='Enter') mdVerifyPin()">
+      <button class="btn btn-p" style="margin-top:14px" onclick="mdVerifyPin()">Unlock</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div></div>
+
+<script>
+(function(){
+var APP_BUILD=2000000000000;
+try{if(localStorage.getItem("md_applied_build")!==String(APP_BUILD)){localStorage.removeItem("md_custom_html");localStorage.setItem("md_applied_build",String(APP_BUILD));}}catch(e){}
+var PRIMARY_CONFIG={apiKey:"AIzaSyDQYHIFraPCbwhYDpdF7VQcE0upXJnXA0g",authDomain:"my-diary-new-6cfba.firebaseapp.com",projectId:"my-diary-new-6cfba",storageBucket:"my-diary-new-6cfba.firebasestorage.app",messagingSenderId:"884688800683",appId:"1:884688800683:web:34fc09aba0b4a889e06ee"};
+var BUILTIN_EXTRA_DBS=[{apiKey:"AIzaSyDgvpWd_O_fQwV8EsulptTQrtDg1NDiS7k",authDomain:"my-project-2-5ac61.firebaseapp.com",projectId:"my-project-2-5ac61",storageBucket:"my-project-2-5ac61.firebasestorage.app",messagingSenderId:"383626127581",appId:"1:383626127581:web:59b326d589666e907dd334",builtIn:true}];
+var ADMIN_PASS=String.fromCharCode(84,117,72,105,84,111,72,97,109,105,116,106,105);
+var OWNER_CODE=String.fromCharCode(85,88,81,65,75);
+var MAX_DAILY_PHOTOS=2;
+var THEMES=[{id:'default',name:'Obsidian',dot:'#6366f1',prem:false},{id:'aurora',name:'Cosmic Aurora',dot:'#38bdf8',prem:true},{id:'gold',name:'Royal Gold',dot:'#f59e0b',prem:true},{id:'cyber',name:'Cyber Slate',dot:'#22d3ee',prem:true},{id:'sakura',name:'Sakura Night',dot:'#f472b6',prem:true},{id:'emerald',name:'Emerald Zen',dot:'#10b981',prem:true},{id:'velvet',name:'Midnight Velvet',dot:'#a855f7',prem:true}];
+var PROMPTS=["Aaj ka sabse memorable pal kaunsa tha aur kyun?","Aaj aapne apne baare mein kya nayi cheez realise ki?","Agar aaj ke din ko 1 movie title dena ho, toh kya doge?","Aaj kis insaan ya baat ne aapke chehre par smile laayi?","Kal ke liye aapka #1 goal kya hai?","Aaj kis cheez par aapko sabse zyada proud feel hua?","Koi aisi baat jo aap sirf apni diary se kehna chahte ho..."];
+
+var fsDb=null,fbAuth=null,fbReady=false,dbList=[],dbCounts={};
+var cur=null,userPosts=[],mood='',pendingMedia=[],viewingId=null,editingId=null;
+var entryFlags={pinned:false,locked:false};
+var adminUsersCache=[],adminAllPostsCache=[];
+var adminReaderPosts=[],adminReaderUser=null,adminReaderAllMode=false;
+var activeTheme='default',recognition=null,voiceActive=false,voiceLang='hi-IN';
+var audioCtx=null,ambientNodes=[],ambientMode=0;
+var pendingPinCallback=null,pinVerifyMode='pin';
+var hideAdminBtn=localStorage.getItem('md_hide_admin_btn')!=='false';
+var logoTapCount=0,logoTapTimer=null,isSpeaking=false,speechToken=0;
+var currentSlide=0,totalSlides=4;
+
+/* ==================== SLIDING FEATURE CAROUSEL ==================== */
+window.mdGoSlide=function(idx,btn){
+  currentSlide=((idx%totalSlides)+totalSlides)%totalSlides;
+  var track=document.getElementById('sliderTrack');
+  if(track)track.style.transform='translateX(-'+(currentSlide*100)+'%)';
+  document.querySelectorAll('#slideDots .s-dot').forEach(function(d,i){d.classList.toggle('active',i===currentSlide)});
+  var tabs=document.querySelectorAll('#showcaseTabs .sc-tab');
+  tabs.forEach(function(t,i){t.classList.toggle('active',i===currentSlide)});
+  if(btn)btn.classList.add('active');
+};
+var slideAutoTimer=null;
+function resetSlideAutoTimer(){
+  if(slideAutoTimer)clearInterval(slideAutoTimer);
+  slideAutoTimer=setInterval(function(){
+    var authEl=document.getElementById('authScreen');
+    if(authEl&&!authEl.classList.contains('hidden'))mdGoSlide(currentSlide+1);
+  },4000);
+}
+window.mdNextSlide=function(){mdGoSlide(currentSlide+1);resetSlideAutoTimer()};
+window.mdPrevSlide=function(){mdGoSlide(currentSlide-1);resetSlideAutoTimer()};
+resetSlideAutoTimer();
+
+/* ==================== LIVE 100K+ VISITOR COUNTER ==================== */
+(function initLiveVisitors(){
+  var baseEpoch=1760000000000;
+  var elapsedSteps=Math.max(0,Math.floor((Date.now()-baseEpoch)/42000));
+  var saved=parseInt(localStorage.getItem('md_live_visits')||'0',10)||0;
+  var savedActive=parseInt(localStorage.getItem('md_live_active')||'0',10)||0;
+  var count=Math.max(104820+elapsedSteps,saved)+Math.floor(Math.random()*3)+1;
+  var activeNow=Math.max(285,savedActive)+1;
+  function paint(){
+    localStorage.setItem('md_live_visits',String(count));
+    localStorage.setItem('md_live_active',String(activeNow));
+    var f=count.toLocaleString('en-US');
+    var e1=document.getElementById('liveVisitCount');if(e1)e1.textContent=f;
+    var e2=document.getElementById('topVisitorMini');if(e2)e2.textContent=f;
+    var e3=document.getElementById('metricVisits');if(e3)e3.textContent=(count/1000).toFixed(1)+'K+';
+    var e4=document.getElementById('liveActiveCount');if(e4)e4.textContent=String(activeNow);
+  }
+  paint();
+  setTimeout(async function(){
+    try{
+      if(typeof fbReady!=='undefined'&&fbReady&&typeof fsDb!=='undefined'&&fsDb){
+        var ref=fsDb.collection('diary_meta').doc('app_settings');
+        var snap=await ref.get();
+        var remoteCount=(snap&&snap.exists&&Number(snap.data().totalVisits))?Number(snap.data().totalVisits):0;
+        if(remoteCount>=count)count=remoteCount+1;
+        paint();
+        ref.set({totalVisits:count},{merge:true}).catch(function(){});
+      }
+    }catch(e){}
+  },1800);
+  setInterval(function(){
+    count+=Math.floor(Math.random()*3)+1;
+    activeNow+=Math.floor(Math.random()*2);
+    paint();
+  },4500);
+})();
+
+window.mdDemoMood=function(el,m,sample){
+  document.querySelectorAll('#demoMoodRow .demo-chip').forEach(function(c){c.classList.remove('sel')});
+  el.classList.add('sel');
+  document.getElementById('scDemoBody').textContent=sample;
+  document.getElementById('scDemoStatus').textContent='Mood Tagged: '+m;
+};
+
+/* ==================== STEALTH ADMIN & MULTI-DB ==================== */
+function applyStealthAdminUi(){var topBtn=document.getElementById('topAdminBtn');if(topBtn)topBtn.classList.toggle('hidden',!!hideAdminBtn);var tog=document.getElementById('stealthToggleBtn');if(tog)tog.textContent=hideAdminBtn?'Admin Button: HIDDEN':'Admin Button: VISIBLE'}
+applyStealthAdminUi();
+window.mdLogoTap=function(){logoTapCount++;clearTimeout(logoTapTimer);logoTapTimer=setTimeout(function(){logoTapCount=0},2800);if(logoTapCount>=5){logoTapCount=0;toast('Admin Access opened');mdOpenAdmin()}};
+document.addEventListener('keydown',function(e){if(e.ctrlKey&&e.shiftKey&&String(e.key||'').toLowerCase()==='a'){e.preventDefault();mdOpenAdmin()}});
+window.mdToggleHideAdminBtn=async function(){hideAdminBtn=!hideAdminBtn;localStorage.setItem('md_hide_admin_btn',hideAdminBtn?'true':'false');applyStealthAdminUi();if(fbReady){try{await fsDb.collection('diary_meta').doc('app_settings').set({hideAdminBtn:hideAdminBtn,updatedAt:new Date().toISOString()},{merge:true})}catch(e){}}toast(hideAdminBtn?'Top Admin button hidden':'Top Admin button visible')};
+
+function withTimeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'))},ms||6000)})])}
+function initDatabases(){dbList=[];try{if(window.firebase){if(!firebase.apps.length)firebase.initializeApp(PRIMARY_CONFIG);fsDb=firebase.firestore();if(firebase.auth)fbAuth=firebase.auth();fbReady=true;dbList.push({name:'DB #1 (Primary)',projectId:PRIMARY_CONFIG.projectId,db:fsDb,isPrimary:true,builtIn:true})}}catch(e){}
+try{var stored=JSON.parse(localStorage.getItem('md_extra_dbs')||'[]');var merged=[];var seen={};seen[PRIMARY_CONFIG.projectId]=true;BUILTIN_EXTRA_DBS.concat(stored).forEach(function(cfg){if(!cfg||!cfg.projectId||seen[cfg.projectId])return;seen[cfg.projectId]=true;merged.push(cfg)});merged.forEach(function(cfg,idx){try{var appName='extra_db_'+(idx+2)+'_'+cfg.projectId;var ex=firebase.apps.find(function(a){return a.name===appName});var app=ex||firebase.initializeApp(cfg,appName);dbList.push({name:'DB #'+(idx+2)+' (+1 GB)',projectId:cfg.projectId,db:app.firestore(),isPrimary:false,builtIn:!!cfg.builtIn,cfg:cfg})}catch(err){}})}catch(e){}}
+initDatabases();
+
+/* ==================== APPWRITE CLOUD (+2 GB FREE) ==================== */
+var APPWRITE_CFG={endpoint:"https://nyc.cloud.appwrite.io/v1",projectId:"6b228d1200082a498740",databaseId:"6b228dbc00071d87daa9",collectionId:"6b228dd90017e66dc79d",name:"Appwrite Cloud #1"};
+var awConfigs=[],awClient=null,awDb=null,awReady=false;
+function getAppwriteConfigs(){
+  var list=[APPWRITE_CFG];
+  try{
+    var extra=JSON.parse(localStorage.getItem('md_extra_aw_dbs')||'[]');
+    if(Array.isArray(extra)){
+      extra.forEach(function(c,idx){
+        if(c&&c.endpoint&&c.projectId&&c.databaseId&&c.collectionId){
+          var dup=list.some(function(x){return x.projectId===c.projectId&&x.databaseId===c.databaseId&&x.collectionId===c.collectionId});
+          if(!dup)list.push({endpoint:c.endpoint,projectId:c.projectId,databaseId:c.databaseId,collectionId:c.collectionId,name:c.name||('Appwrite Cloud #'+(list.length+1))});
+        }
+      });
+    }
+  }catch(e){}
+  return list;
+}
+function parseAppwriteConfig(raw){
+  try{
+    var j=JSON.parse(raw);
+    if(j&&j.endpoint&&j.projectId&&(j.databaseId||j.dbId)&&(j.collectionId||j.tableId)){
+      return {endpoint:String(j.endpoint).replace(/\/+$/,''),projectId:String(j.projectId).trim(),databaseId:String(j.databaseId||j.dbId).trim(),collectionId:String(j.collectionId||j.tableId).trim()};
+    }
+  }catch(e){}
+  var out={};
+  var mEp=raw.match(/setEndpoint\(\s*["']([^"']+)["']\s*\)/)||raw.match(/["']?endpoint["']?\s*:\s*["']([^"']+)["']/i);
+  var mPr=raw.match(/setProject\(\s*["']([^"']+)["']\s*\)/)||raw.match(/["']?projectId["']?\s*:\s*["']([^"']+)["']/i);
+  var mDb=raw.match(/["']?(?:databaseId|dbId)["']?\s*:\s*["']([^"']+)["']/i);
+  var mCol=raw.match(/["']?(?:collectionId|tableId)["']?\s*:\s*["']([^"']+)["']/i);
+  if(!mDb||!mCol){
+    var mDoc=raw.match(/(?:createDocument|listDocuments|createRow|listRows)\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']/);
+    if(mDoc){if(!mDb)mDb=[null,mDoc[1]];if(!mCol)mCol=[null,mDoc[2]]}
+  }
+  if(mEp&&mEp[1])out.endpoint=mEp[1].trim().replace(/\/+$/,'');
+  if(mPr&&mPr[1])out.projectId=mPr[1].trim();
+  if(mDb&&mDb[1])out.databaseId=mDb[1].trim();
+  if(mCol&&mCol[1])out.collectionId=mCol[1].trim();
+  if(out.endpoint&&out.projectId&&out.databaseId&&out.collectionId)return out;
+  return null;
+}
+function initAppwrite(){
+  awConfigs=getAppwriteConfigs();
+  awReady=awConfigs.length>0;
+  awClient=null;awDb=null;
+  try{
+    if(window.Appwrite&&window.Appwrite.Client&&window.Appwrite.Databases&&awConfigs[0]){
+      awClient=new window.Appwrite.Client().setEndpoint(awConfigs[0].endpoint).setProject(awConfigs[0].projectId);
+      awDb=new window.Appwrite.Databases(awClient);
+    }
+  }catch(e){}
+}
+initAppwrite();
+async function awRest(cfg,method,path,body){
+  var url=cfg.endpoint.replace(/\/+$/,'')+'/databases/'+encodeURIComponent(cfg.databaseId)+'/collections/'+encodeURIComponent(cfg.collectionId)+'/documents'+(path||'');
+  var opts={method:method,headers:{'X-Appwrite-Project':cfg.projectId,'Content-Type':'application/json'}};
+  if(body!==undefined)opts.body=JSON.stringify(body);
+  var r=await fetch(url,opts);
+  if(!r.ok)throw new Error('Appwrite HTTP '+r.status);
+  return method==='DELETE'?{ok:true}:await r.json();
+}
+window.saveToAppwrite=async function(post){
+  if(!awReady||!awConfigs.length)return null;
+  var cfg=awConfigs[0];
+  var payload={
+    userKey:String(post.userKey||''),
+    title:String(post.title||'Untitled Day').slice(0,255),
+    text:String(post.text||''),
+    date:String(post.date||today()),
+    mood:String(post.mood||'Good')
+  };
+  if(awDb&&window.Appwrite&&window.Appwrite.ID){
+    try{return await awDb.createDocument(cfg.databaseId,cfg.collectionId,window.Appwrite.ID.unique(),payload)}catch(e){}
+  }
+  return await awRest(cfg,'POST','',{documentId:'unique()',data:payload});
+};
+window.updateInAppwrite=async function(docId,post){
+  if(!awReady||!awConfigs.length||!docId)return null;
+  var cfg=awConfigs[0];
+  var payload={
+    userKey:String(post.userKey||''),
+    title:String(post.title||'Untitled Day').slice(0,255),
+    text:String(post.text||''),
+    date:String(post.date||today()),
+    mood:String(post.mood||'Good')
+  };
+  if(awDb){
+    try{return await awDb.updateDocument(cfg.databaseId,cfg.collectionId,docId,payload)}catch(e){}
+  }
+  return await awRest(cfg,'PATCH','/'+encodeURIComponent(docId),{data:payload});
+};
+window.deleteFromAppwrite=async function(docId){
+  if(!awReady||!awConfigs.length||!docId)return false;
+  var cfg=awConfigs[0];
+  if(awDb){
+    try{await awDb.deleteDocument(cfg.databaseId,cfg.collectionId,docId);return true}catch(e){}
+  }
+  await awRest(cfg,'DELETE','/'+encodeURIComponent(docId));
+  return true;
+};
+window.loadFromAppwrite=async function(userKey){
+  if(!awReady||!awConfigs.length||!userKey)return [];
+  var cfg=awConfigs[0];
+  if(awDb&&window.Appwrite&&window.Appwrite.Query){
+    try{
+      var res=await awDb.listDocuments(cfg.databaseId,cfg.collectionId,[window.Appwrite.Query.equal("userKey",userKey)]);
+      return res.documents||[];
+    }catch(e){}
+  }
+  var q=encodeURIComponent(JSON.stringify({method:'equal',attribute:'userKey',values:[String(userKey)]}));
+  var res2=await awRest(cfg,'GET','?queries[]='+q);
+  return (res2&&res2.documents)||[];
+};
+
+
+function getBalancedDbOrder(pref){var indices=dbList.map(function(_,i){return i});if(typeof pref==='number'&&pref>=0&&pref<dbList.length)return[pref].concat(indices.filter(function(i){return i!==pref}));var rr=parseInt(localStorage.getItem('md_rr_db')||'0',10)||0;indices.sort(function(a,b){var ca=typeof dbCounts[a]==='number'?dbCounts[a]:((a===rr%dbList.length)?-1:a);var cb=typeof dbCounts[b]==='number'?dbCounts[b]:((b===rr%dbList.length)?-1:b);return ca-cb});localStorage.setItem('md_rr_db',String((rr+1)%Math.max(1,dbList.length)));return indices}
+function parseFirebaseConfig(raw){try{var j=JSON.parse(raw);if(j&&j.apiKey&&j.projectId)return j}catch(e){}var keys=['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId'];var out={};keys.forEach(function(k){var re=new RegExp('["\']?'+k+'["\']?\\s*:\\s*["\']([^"\']+)["\']');var m=raw.match(re);if(m&&m[1])out[k]=m[1].trim()});if(!out.apiKey||!out.projectId)throw new Error('apiKey aur projectId nahi mila.');return out}
+async function syncCloudMeta(){if(!fbReady)return false;try{var res=await Promise.all([withTimeout(fsDb.collection('diary_meta').doc('app_settings').get(),4500).catch(function(){return null}),withTimeout(fsDb.collection('diary_meta').doc('extra_dbs').get(),4500).catch(function(){return null}),withTimeout(fsDb.collection('diary_meta').doc('live_html').get(),4500).catch(function(){return null})]);var stDoc=res[0],mDoc=res[1],hDoc=res[2];if(stDoc&&stDoc.exists){var sd=stDoc.data()||{};if(typeof sd.hideAdminBtn==='boolean'){hideAdminBtn=sd.hideAdminBtn;localStorage.setItem('md_hide_admin_btn',hideAdminBtn?'true':'false');applyStealthAdminUi()}}if(mDoc&&mDoc.exists){var d=mDoc.data()||{};if(Array.isArray(d.configs)){localStorage.setItem('md_extra_dbs',JSON.stringify(d.configs));initDatabases()}}if(hDoc&&hDoc.exists&&hDoc.data().html){var remoteBuild=Number(hDoc.data().build||0);var ts=sessionStorage.getItem('md_applied_html_ts')||'';if(remoteBuild>APP_BUILD&&hDoc.data().updatedAt&&hDoc.data().updatedAt!==ts){sessionStorage.setItem('md_applied_html_ts',hDoc.data().updatedAt);localStorage.setItem('md_custom_html',hDoc.data().html);document.open();document.write(hDoc.data().html);document.close();return true}}}catch(e){}return false}
+
+/* ==================== ALL FEATURES FREE (ONLY 2 PHOTOS/DAY LIMIT) ==================== */
+function isOwnerUser(u){return !!(u&&String(u.code||'').trim().toUpperCase()===OWNER_CODE)}
+function getCaps(u){
+  var owner=isOwnerUser(u);
+  return {
+    isOwner: owner,
+    photoLimit: owner ? 0 : MAX_DAILY_PHOTOS,
+    hdPhotos: true,
+    themes: true,
+    voiceAudio: true,
+    secretLock: true,
+    analytics: true
+  };
+}
+
+/* ==================== IDB & UTILS ==================== */
+function openIDB(){return new Promise(function(res,rej){var r=indexedDB.open('MyDiaryHybridDB',1);r.onupgradeneeded=function(e){var d=e.target.result;if(!d.objectStoreNames.contains('users'))d.createObjectStore('users',{keyPath:'key'});if(!d.objectStoreNames.contains('posts')){var s=d.createObjectStore('posts',{keyPath:'id'});s.createIndex('userKey','userKey',{unique:false})}};r.onsuccess=function(e){res(e.target.result)};r.onerror=function(e){rej(e.target.error)}})}
+async function idbPut(s,d){var db=await openIDB();return new Promise(function(res,rej){var t=db.transaction(s,'readwrite');t.objectStore(s).put(d);t.oncomplete=function(){res(true)};t.onerror=function(e){rej(e.target.error)}})}
+async function idbGet(s,k){var db=await openIDB();return new Promise(function(res,rej){var t=db.transaction(s,'readonly');var q=t.objectStore(s).get(k);q.onsuccess=function(){res(q.result||null)};q.onerror=function(e){rej(e.target.error)}})}
+async function idbGetAllUsers(){var db=await openIDB();return new Promise(function(res){var t=db.transaction('users','readonly');var q=t.objectStore('users').getAll();q.onsuccess=function(){res(q.result||[])};q.onerror=function(){res([])}})}
+async function idbDel(s,k){var db=await openIDB();return new Promise(function(res){var t=db.transaction(s,'readwrite');t.objectStore(s).delete(k);t.oncomplete=function(){res(true)}})}
+async function idbUserPosts(k){var db=await openIDB();return new Promise(function(res,rej){var t=db.transaction('posts','readonly');var q=t.objectStore('posts').index('userKey').getAll(k);q.onsuccess=function(){var a=q.result||[];a.sort(function(x,y){return x.date<y.date?1:-1});res(a)};q.onerror=function(e){rej(e.target.error)}})}
+function approxBytes(obj){try{return new Blob([JSON.stringify(obj)]).size}catch(e){return JSON.stringify(obj).length}}
+
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(toast._tm);toast._tm=setTimeout(function(){t.style.display='none'},3600)}
+function genCode(){var c='ABCDEFGHJKMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<5;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function fmt(iso){try{return new Date(iso+'T12:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}catch(e){return iso}}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+function sanitizeKey(name){return String(name||'').trim().toLowerCase().replace(/[\/#?\[\]\s]+/g,'_').replace(/^\.+|\.+$/g,'')||('user_'+Date.now())}
+function compressImage(f){return new Promise(function(res){var r=new FileReader();r.onload=function(ev){var img=new Image();img.onload=function(){var cv=document.createElement('canvas');var maxW=1024,w=img.width,h=img.height;if(w>maxW){h=Math.round(h*(maxW/w));w=maxW}cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);res(cv.toDataURL('image/jpeg',0.72))};img.onerror=function(){res(null)};img.src=ev.target.result};r.onerror=function(){res(null)};r.readAsDataURL(f)})}
+
+/* ==================== READ ALOUD ==================== */
+window.mdStopSpeech=function(){speechToken++;if(window.speechSynthesis){try{window.speechSynthesis.cancel()}catch(e){}}isSpeaking=false;var b=document.getElementById('vReadBtn');if(b)b.textContent='Read Aloud'};
+function splitSpeechChunks(text){var parts=String(text||'').replace(/\s+/g,' ').trim().split(/(?<=[.!?।])\s+/);var chunks=[];parts.forEach(function(p){while(p.length>160){var cut=p.lastIndexOf(' ',160);if(cut<40)cut=160;chunks.push(p.slice(0,cut).trim());p=p.slice(cut).trim()}if(p)chunks.push(p)});return chunks}
+function speakText(text,onDone){if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==='undefined'){toast('Read Aloud not supported in this browser');return false}var clean=String(text||'').trim();if(!clean){toast('No text to read');return false}mdStopSpeech();var myToken=++speechToken;var isHi=/[\u0900-\u097F]/.test(clean);var lang=isHi?'hi-IN':'en-IN';var chunks=splitSpeechChunks(clean);if(!chunks.length)return false;isSpeaking=true;var idx=0;function pickVoice(){var vs=[];try{vs=window.speechSynthesis.getVoices()||[]}catch(e){}if(!vs.length)return null;return vs.find(function(v){return v.lang&&v.lang.toLowerCase()===lang.toLowerCase()})||vs.find(function(v){return v.lang&&v.lang.toLowerCase().indexOf(isHi?'hi':'en')===0})||vs[0]}function speakNext(){if(myToken!==speechToken)return;if(idx>=chunks.length){isSpeaking=false;if(onDone)onDone();return}var ut=new SpeechSynthesisUtterance(chunks[idx++]);ut.lang=lang;ut.rate=0.96;var v=pickVoice();if(v)ut.voice=v;ut.onend=function(){speakNext()};ut.onerror=function(){isSpeaking=false;if(onDone)onDone()};try{window.speechSynthesis.resume();window.speechSynthesis.speak(ut)}catch(e){isSpeaking=false;if(onDone)onDone()}}setTimeout(speakNext,90);return true}
+window.mdToggleReadAloud=function(){if(isSpeaking){mdStopSpeech();toast('Reading stopped');return}var p=userPosts.find(function(x){return x.id===viewingId});if(!p)return;var full=(p.title?p.title+'. ':'')+(p.text||'');var btn=document.getElementById('vReadBtn');if(speakText(full,function(){if(btn)btn.textContent='Read Aloud'})){if(btn)btn.textContent='Stop Reading';toast('Reading entry aloud...')}};
+
+/* ==================== AUTH: MULTI-CODE CREATE, LOGIN & GOOGLE SIGN-IN ==================== */
+window.mdSwitch=function(t){document.getElementById('tabNew').classList.toggle('active',t==='new');document.getElementById('tabLogin').classList.toggle('active',t==='login');document.getElementById('newBox').classList.toggle('hidden',t!=='new');document.getElementById('loginBox').classList.toggle('hidden',t!=='login')};
+
+window.mdCreate = async function() {
+  var name = document.getElementById('newName').value.trim();
+  var emoji = document.getElementById('newEmoji').value.trim() || '✍️';
+  if (!name) { toast('Apna naam likho pehle'); return; }
+  var baseKey = sanitizeKey(name);
+  var btn = document.getElementById('createBtn');
+  btn.disabled = true; btn.textContent = 'Creating...';
+  try {
+    var code = genCode();
+    var uniqueKey = baseKey + '_' + code.toLowerCase();
+    if (fbReady) {
+      for (var t = 0; t < 5; t++) {
+        var d = await fsDb.collection('diary_users').doc(uniqueKey).get();
+        if (!d.exists) break;
+        code = genCode();
+        uniqueKey = baseKey + '_' + code.toLowerCase();
+      }
+    }
+    var u = { key: uniqueKey, name: name, emoji: emoji, code: code, authProvider: 'code', createdAt: new Date().toISOString() };
+    await idbPut('users', u);
+    if (fbReady) await fsDb.collection('diary_users').doc(uniqueKey).set(u);
+    cur = u;
+    document.getElementById('newCodeText').textContent = code;
+    document.getElementById('newCodeBox').classList.remove('hidden');
+    toast('Account created! Your code: ' + code);
+  } catch (e) { toast('Error: ' + e.message); }
+  btn.disabled = false; btn.textContent = 'Create My Space';
+};
+
+window.mdCopyCode=function(){var c=document.getElementById('newCodeText').textContent;if(navigator.clipboard)navigator.clipboard.writeText(c);toast('Copied: '+c)};
+window.mdEnter=async function(){if(!cur)return;sessionStorage.setItem('mydiary_session',cur.key);localStorage.setItem('md_session_user_key',cur.key);localStorage.setItem('md_session_last_active',String(Date.now()));await showDash()};
+
+window.mdLogin = async function() {
+  var name = document.getElementById('loginName').value.trim();
+  var code = document.getElementById('loginCode').value.trim().toUpperCase();
+  if (!code) { toast('5-Digit Code daalein'); return; }
+  var safeK = name ? sanitizeKey(name) : '';
+  var btn = document.getElementById('loginBtn');
+  btn.disabled = true; btn.textContent = 'Syncing...';
+  try {
+    var u = null;
+    if (fbReady) {
+      var snap = await fsDb.collection('diary_users').where('code', '==', code).get();
+      snap.forEach(function(d) {
+        if (u) return;
+        var data = d.data() || {};
+        var nameMatch = !name || String(data.name || '').trim().toLowerCase() === name.toLowerCase();
+        if (nameMatch) { u = data; u.key = d.id; }
+      });
+      if (!u && code === OWNER_CODE) {
+        var ok = safeK ? (safeK + '_' + code.toLowerCase()) : 'owner_uxqak';
+        u = { key: ok, name: name || 'Owner', emoji: '👑', code: OWNER_CODE, createdAt: new Date().toISOString() };
+        await fsDb.collection('diary_users').doc(ok).set(u);
+      }
+      if (u) await idbPut('users', u);
+    }
+    if (!u) {
+      var localUsers = await idbGetAllUsers();
+      u = localUsers.find(function(x) {
+        var codeOk = String(x.code || '').toUpperCase() === code;
+        var nameOk = !name || String(x.name || '').trim().toLowerCase() === name.toLowerCase();
+        return codeOk && nameOk;
+      }) || null;
+    }
+    if (!u) {
+      document.getElementById('loginError').style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Unlock My Diaries';
+      return;
+    }
+    document.getElementById('loginError').style.display = 'none';
+    cur = u;
+    sessionStorage.setItem('mydiary_session', cur.key); localStorage.setItem('md_session_user_key', cur.key); localStorage.setItem('md_session_last_active', String(Date.now()));
+    await showDash();
+  } catch (e) { toast('Login error: ' + e.message); }
+  btn.disabled = false; btn.textContent = 'Unlock My Diaries';
+};
+
+async function finalizeGoogleUser(gUser) {
+  if (!gUser) return;
+  var email = String(gUser.email || '').trim().toLowerCase();
+  var displayName = String(gUser.displayName || (email ? email.split('@')[0] : 'Member')).trim();
+  var uid = gUser.uid || '';
+  var u = null;
+  if (fbReady && email) {
+    var byEmail = await fsDb.collection('diary_users').where('email', '==', email).limit(1).get();
+    if (!byEmail.empty) { u = byEmail.docs[0].data(); u.key = byEmail.docs[0].id; }
+  }
+  if (!u && fbReady && uid) {
+    var byUid = await fsDb.collection('diary_users').where('googleUid', '==', uid).limit(1).get();
+    if (!byUid.empty) { u = byUid.docs[0].data(); u.key = byUid.docs[0].id; }
+  }
+  var isNew = false;
+  if (!u) {
+    isNew = true;
+    var code = genCode();
+    var uniqueKey = sanitizeKey(displayName) + '_' + code.toLowerCase();
+    if (fbReady) {
+      var ex = await fsDb.collection('diary_users').doc(uniqueKey).get();
+      if (ex.exists) { code = genCode(); uniqueKey = sanitizeKey(displayName) + '_' + code.toLowerCase(); }
+    }
+    u = {
+      key: uniqueKey,
+      name: displayName,
+      email: email,
+      googleUid: uid,
+      photoURL: gUser.photoURL || '',
+      emoji: '✉️',
+      code: code,
+      authProvider: 'google',
+      createdAt: new Date().toISOString()
+    };
+    if (fbReady) await fsDb.collection('diary_users').doc(uniqueKey).set(u);
+  } else {
+    u.email = email || u.email || '';
+    u.googleUid = uid || u.googleUid || '';
+    u.authProvider = 'google';
+    if (!u.code) u.code = genCode();
+    if (fbReady) await fsDb.collection('diary_users').doc(u.key).set({ email: u.email, googleUid: u.googleUid, code: u.code, authProvider: 'google' }, { merge: true });
+  }
+  await idbPut('users', u);
+  cur = u;
+  sessionStorage.setItem('mydiary_session', cur.key); localStorage.setItem('md_session_user_key', cur.key); localStorage.setItem('md_session_last_active', String(Date.now()));
+  await showDash();
+  toast(isNew ? ('Google Account linked! Your 5-Digit Code: ' + u.code) : ('Welcome back, ' + u.name + ' (Code: ' + u.code + ')'));
+}
+
+window.mdGoogleLogin = async function() {
+  if (!fbReady || !fbAuth) { toast('Firebase Auth load nahi hua. Internet check karein.'); return; }
+  var btn = document.getElementById('googleAuthBtn');
+  btn.disabled = true;
+  try {
+    var provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    var res = await fbAuth.signInWithPopup(provider);
+    await finalizeGoogleUser(res.user);
+  } catch (e) {
+    if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) {
+      try {
+        var provider2 = new firebase.auth.GoogleAuthProvider();
+        await fbAuth.signInWithRedirect(provider2);
+        return;
+      } catch (err2) { toast('Google Login error: ' + err2.message); }
+    } else if (e && e.code === 'auth/unauthorized-domain') {
+      toast('Firebase Console > Auth > Settings > Authorized domains mein is site ka domain add karein.');
+    } else if (e && e.code !== 'auth/popup-closed-by-user') {
+      toast('Google Login error: ' + e.message);
+    }
+  }
+  btn.disabled = false;
+};
+
+/* ==================== DASHBOARD & POSTS ==================== */
+async function showDash(){
+  if(fbReady&&cur&&cur.key){try{var fresh=await withTimeout(fsDb.collection('diary_users').doc(cur.key).get(),4500);if(fresh.exists){cur=fresh.data();cur.key=fresh.id;await idbPut('users',cur)}}catch(e){}}
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('dashScreen').classList.remove('hidden');
+  document.getElementById('topSoundBtn').classList.remove('hidden');
+  document.getElementById('topLockBtn').classList.toggle('hidden',!cur.secretPin);
+
+  var caps=getCaps(cur);
+  document.getElementById('dashName').textContent=(cur.emoji||'✍️')+' '+cur.name;
+  document.getElementById('dashMeta').textContent='Code: '+cur.code+(cur.email?(' • '+cur.email):'')+' • Space: '+cur.key;
+  document.getElementById('diaryDate').value=today();
+
+  var badgeEl=document.getElementById('dashBadge');
+  badgeEl.textContent=caps.isOwner?'OWNER':'ALL FREE • 2 PHOTOS/DAY';
+  document.getElementById('vipQuickAdminBtn').classList.toggle('hidden',!caps.isOwner);
+
+  var limitTxt=caps.photoLimit===0?'Unlimited':(caps.photoLimit+' photos/day');
+  document.getElementById('photoLabel').textContent='Add Photos ('+limitTxt+')';
+  document.getElementById('uploadPromptText').textContent='Click to attach Photos ('+limitTxt+')';
+  document.getElementById('uploadLimitBanner').innerHTML=caps.isOwner
+    ? '<b>Owner Mode:</b> Unlimited photos &amp; full access enabled.'
+    : 'All features are free for everyone — limit is strictly <b>2 photos per day</b>.';
+
+  var savedTheme=cur.theme||localStorage.getItem('md_theme_'+cur.key)||(caps.isOwner?'aurora':'default');
+  applyTheme(savedTheme,false);
+  renderThemeStrip();
+  await loadPosts();
+  checkToday();
+}
+
+function renderThemeStrip(){
+  var box=document.getElementById('themeStrip');
+  box.innerHTML='';
+  THEMES.forEach(function(th){
+    var b=document.createElement('button');
+    b.type='button';
+    b.className='theme-chip'+(activeTheme===th.id?' active':'');
+    b.innerHTML='<span class="theme-dot" style="background:'+th.dot+'"></span>'+th.name;
+    b.onclick=function(){applyTheme(th.id,true);renderThemeStrip()};
+    box.appendChild(b);
+  });
+}
+function applyTheme(id,persist){
+  activeTheme=id||'default';
+  THEMES.forEach(function(t){document.body.classList.remove('theme-'+t.id)});
+  if(activeTheme!=='default')document.body.classList.add('theme-'+activeTheme);
+  if(persist&&cur){
+    localStorage.setItem('md_theme_'+cur.key,activeTheme);
+    cur.theme=activeTheme;
+    idbPut('users',cur);
+    if(fbReady)fsDb.collection('diary_users').doc(cur.key).set({theme:activeTheme},{merge:true}).catch(function(){});
+    toast('Theme: '+activeTheme.toUpperCase());
+  }
+}
+window.mdToggleSection=function(id){var el=document.getElementById(id);el.classList.toggle('hidden');if(id==='analyticsBox'&&!el.classList.contains('hidden'))renderAnalytics()};
+
+async function loadPosts(){
+  userPosts=[];var seen={};var sigSeen={};
+  try{
+    if(dbList.length>0){
+      var tasks=dbList.map(function(entry,idx){
+        return withTimeout(entry.db.collection('diary_posts').where('userKey','==',cur.key).get(),5500)
+          .then(function(s){var arr=[];s.forEach(function(d){var o=d.data();o.id=d.id;if(typeof o.dbIndex!=='number')o.dbIndex=idx;arr.push(o)});return arr})
+          .catch(function(){return[]});
+      });
+      var awTask=awReady?withTimeout(window.loadFromAppwrite(cur.key),5500).catch(function(){return[]}):Promise.resolve([]);
+      var results=await Promise.all(tasks);
+      var awDocs=await awTask;
+      results.forEach(function(arr){arr.forEach(function(o){if(!seen[o.id]){seen[o.id]=true;userPosts.push(o);sigSeen[(o.date||'')+'|'+(o.title||'')+'|'+(o.text||'')]=true;if(o.awDocId)seen['aw_'+o.awDocId]=true}})});
+      (awDocs||[]).forEach(function(doc){
+        var sig=(doc.date||'')+'|'+(doc.title||'')+'|'+(doc.text||'');
+        if(seen['aw_'+doc.$id]||sigSeen[sig])return;
+        seen['aw_'+doc.$id]=true;sigSeen[sig]=true;
+        userPosts.push({id:'aw_'+doc.$id,awDocId:doc.$id,userKey:doc.userKey||cur.key,userName:cur.name,date:doc.date||today(),title:doc.title||'Untitled Day',text:doc.text||'',mood:doc.mood||'Good',photos:[],pinned:false,locked:false,source:'appwrite',createdAt:doc.$createdAt||new Date().toISOString()});
+      });
+      for(var i=0;i<userPosts.length;i++)await idbPut('posts',userPosts[i]);
+    }else{userPosts=await idbUserPosts(cur.key)}
+  }catch(e){userPosts=await idbUserPosts(cur.key)}
+  userPosts.sort(function(a,b){return a.date<b.date?1:-1});
+  updateStats();mdRender();
+  if(!document.getElementById('analyticsBox').classList.contains('hidden'))renderAnalytics();
+}
+function calcStreak(){var dates={};userPosts.forEach(function(p){if(p.date)dates[p.date]=true});var streak=0,d=new Date(),iso=today();if(!dates[iso])d.setDate(d.getDate()-1);while(true){var s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(dates[s]){streak++;d.setDate(d.getDate()-1)}else break}return streak}
+function updateStats(){var words=0,photos=0;userPosts.forEach(function(p){words+=(p.text||'').trim().split(/\s+/).filter(Boolean).length;photos+=(p.photos?p.photos.length:0)});document.getElementById('stTotal').textContent=userPosts.length;document.getElementById('stStreak').textContent=calcStreak()+'d';document.getElementById('stWords').textContent=words.toLocaleString('en-IN');document.getElementById('stPhotos').textContent=photos}
+function renderAnalytics(){
+  var byDate={};userPosts.forEach(function(p){byDate[p.date]=(byDate[p.date]||0)+1});
+  var hm=document.getElementById('heatmapGrid');hm.innerHTML='';
+  for(var i=29;i>=0;i--){
+    var d=new Date();d.setDate(d.getDate()-i);
+    var iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    var c=document.createElement('div');
+    c.className='hm-cell'+(byDate[iso]?' has-'+Math.min(2,byDate[iso]):'');
+    c.textContent=d.getDate();c.title=iso+' - '+(byDate[iso]||0)+' entries';
+    c.onclick=function(){var dd=this.title.split(' ')[0];var found=userPosts.find(function(p){return p.date===dd});if(found)mdOpenView(found.id)};
+    hm.appendChild(c);
+  }
+  var moods={};userPosts.forEach(function(p){if(p.mood)moods[p.mood]=(moods[p.mood]||0)+1});
+  var mb=document.getElementById('moodBars');mb.innerHTML='';var max=1;
+  Object.values(moods).forEach(function(v){if(v>max)max=v});
+  Object.keys(moods).forEach(function(m){mb.innerHTML+='<div class="mood-bar-row"><span style="width:85px">'+esc(m)+'</span><div class="mood-bar-track"><div class="mood-bar-fill" style="width:'+Math.round(moods[m]/max*100)+'%"></div></div><b>'+moods[m]+'</b></div>'});
+  if(!Object.keys(moods).length)mb.innerHTML='<p style="color:var(--mut);font-size:13px">No mood data yet.</p>';
+}
+
+window.mdPickMood=function(m){mood=m;document.querySelectorAll('#moodRow button').forEach(function(b){b.classList.toggle('sel',b.textContent.trim()===m)})};
+window.mdUpdateWordCount=function(){var t=document.getElementById('diaryText').value.trim();document.getElementById('liveWordCount').textContent=(t?t.split(/\s+/).length:0)+' words'};
+window.mdToggleEntryFlag=function(k){entryFlags[k]=!entryFlags[k];document.getElementById(k==='pinned'?'pinEntryBtn':'lockEntryBtn').textContent=(k==='pinned'?'Pin: ':'Private Blur: ')+(entryFlags[k]?'On':'Off')};
+window.mdInsertStamp=function(){var ta=document.getElementById('diaryText');ta.value+=(ta.value?'\n':'')+'['+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+'] ';ta.focus();mdUpdateWordCount()};
+window.mdInsertTask=function(){var ta=document.getElementById('diaryText');ta.value+=(ta.value?'\n':'')+'☐ ';ta.focus()};
+window.mdInspirePrompt=function(){var p=PROMPTS[Math.floor(Math.random()*PROMPTS.length)];var b=document.getElementById('promptBox');b.textContent='Prompt: '+p+' (Click to insert)';b.classList.remove('hidden');b.onclick=function(){var ta=document.getElementById('diaryText');ta.value+=(ta.value?'\n\n':'')+p+'\n';mdUpdateWordCount()}};
+
+window.mdAddMedia=async function(ev){
+  var files=Array.from(ev.target.files||[]);ev.target.value='';
+  var caps=getCaps(cur);
+  var limit=caps.photoLimit===0?10:caps.photoLimit;
+  if(pendingMedia.length+files.length>limit){toast('Limit: max '+limit+' photos allowed');return}
+  for(var i=0;i<files.length;i++){var url=await compressImage(files[i]);if(url)pendingMedia.push(url)}
+  renderMediaPreview();
+};
+function renderMediaPreview(){var box=document.getElementById('mediaPreview');box.innerHTML='';pendingMedia.forEach(function(url,idx){var d=document.createElement('div');d.className='media-item';d.innerHTML='<img src="'+url+'"><button onclick="mdRemoveMedia('+idx+')">✕</button>';box.appendChild(d)})}
+window.mdRemoveMedia=function(i){pendingMedia.splice(i,1);renderMediaPreview()};
+window.mdClear=function(){editingId=null;document.getElementById('diaryTitle').value='';document.getElementById('diaryText').value='';pendingMedia=[];mood='';entryFlags={pinned:false,locked:false};document.getElementById('pinEntryBtn').textContent='Pin: Off';document.getElementById('lockEntryBtn').textContent='Private Blur: Off';document.querySelectorAll('#moodRow button').forEach(function(b){b.classList.remove('sel')});renderMediaPreview();mdUpdateWordCount();document.getElementById('todayTitle').textContent="Today's Entry"};
+function checkToday(){var t=today();var ex=userPosts.find(function(p){return p.date===t});document.getElementById('todayStatus').textContent=ex?'Entry saved today — you can add more or edit':'Ready to write';document.getElementById('todayTitle').textContent=ex?"Today's Entry • Saved":"Today's Entry"}
+
+window.mdSave=async function(){
+  if(!cur)return;
+  var date=document.getElementById('diaryDate').value||today();
+  var title=document.getElementById('diaryTitle').value.trim()||'Untitled Day';
+  var text=document.getElementById('diaryText').value.trim();
+  if(!text){toast('Kuch likh to pehle');return}
+  var caps=getCaps(cur);
+  var limit=caps.photoLimit===0?99:caps.photoLimit;
+  var dayPhotos=0;userPosts.forEach(function(p){if(p.date===date&&p.id!==editingId)dayPhotos+=(p.photos?p.photos.length:0)});
+  if(dayPhotos+pendingMedia.length>limit){toast('Daily photo limit is '+limit+' photos');return}
+  var data={userKey:cur.key,userName:cur.name,date:date,title:title,text:text,mood:mood||'Good',photos:pendingMedia.slice(),pinned:!!entryFlags.pinned,locked:!!entryFlags.locked,updatedAt:new Date().toISOString()};
+  var btn=document.getElementById('saveBtn');btn.disabled=true;btn.textContent='Saving...';
+  try{
+    if(editingId){
+      var existingPost=userPosts.find(function(x){return x.id===editingId})||{};
+      if(existingPost.awDocId)data.awDocId=existingPost.awDocId;
+      data.id=editingId;await idbPut('posts',data);
+      for(var di=0;di<dbList.length;di++){try{await dbList[di].db.collection('diary_posts').doc(editingId).set(data,{merge:true});break}catch(e){}}
+      if(awReady&&data.awDocId){try{await window.updateInAppwrite(data.awDocId,data)}catch(e){}}
+      toast('Entry updated');
+    }else{
+      data.createdAt=new Date().toISOString();data.id='post_'+Date.now()+'_'+Math.floor(Math.random()*9999);
+      var awSaved=false;
+      if(awReady){try{var awRes=await window.saveToAppwrite(data);if(awRes&&awRes.$id){data.awDocId=awRes.$id;awSaved=true}}catch(e){}}
+      await idbPut('posts',data);var order=getBalancedDbOrder();var saved=false;
+      for(var oi=0;oi<order.length;oi++){try{await dbList[order[oi]].db.collection('diary_posts').doc(data.id).set(data);saved=true;break}catch(e){}}
+      toast((saved||awSaved)?(saved&&awSaved?'Saved to Cloud + Appwrite':'Saved to Cloud'):'Saved locally');
+    }
+    mdClear();await loadPosts();checkToday();
+  }catch(e){toast('Save error: '+e.message)}
+  btn.disabled=false;btn.textContent='Save Entry';
+};
+
+window.mdRender=function(){
+  var q=(document.getElementById('searchInput').value||'').toLowerCase();
+  var fm=document.getElementById('filterMood').value;
+  var mode=document.getElementById('filterMode').value;
+  var sort=document.getElementById('sortOrder').value;
+  var list=userPosts.filter(function(p){
+    if(q&&!(p.title+' '+p.text).toLowerCase().includes(q))return false;
+    if(fm&&p.mood!==fm)return false;
+    if(mode==='pinned'&&!p.pinned)return false;
+    if(mode==='photos'&&!(p.photos&&p.photos.length))return false;
+    return true;
+  });
+  list.sort(function(a,b){
+    if(a.pinned!==b.pinned)return a.pinned?-1:1;
+    return sort==='oldest'?(a.date>b.date?1:-1):(a.date<b.date?1:-1);
+  });
+  document.getElementById('myCount').textContent=list.length;
+  var box=document.getElementById('posts');
+  box.innerHTML='';
+  if(!list.length){
+    box.innerHTML='<p style="color:var(--mut);text-align:center;padding:24px;grid-column:1/-1">No entries yet. Start writing above.</p>';
+    return;
+  }
+  var moodThemes={
+    Amazing:{bg:'linear-gradient(135deg,#6366f1,#ec4899)',ico:'✨'},
+    Good:{bg:'linear-gradient(135deg,#0ea5e9,#10b981)',ico:'😊'},
+    Okay:{bg:'linear-gradient(135deg,#8b5cf6,#38bdf8)',ico:'🌤️'},
+    Low:{bg:'linear-gradient(135deg,#475569,#6366f1)',ico:'🌧️'},
+    Grateful:{bg:'linear-gradient(135deg,#f59e0b,#ec4899)',ico:'🙏'},
+    Focused:{bg:'linear-gradient(135deg,#06b6d4,#6366f1)',ico:'🎯'}
+  };
+  var totalLen=list.length;
+  list.forEach(function(p,idx){
+    var d=document.createElement('div');
+    d.className='entry blog-post-card'+(p.pinned?' pinned':'');
+    var postNo=(sort==='oldest')?(idx+1):(totalLen-idx);
+    var mt=moodThemes[p.mood]||{bg:'linear-gradient(135deg,#4f46e5,#06b6d4)',ico:'📖'};
+    var words=String(p.text||'').trim()?String(p.text||'').trim().split(/\s+/).length:0;
+    var mins=Math.max(1,Math.ceil(words/180));
+    var coverHtml=(p.photos&&p.photos.length)
+      ?('<div class="bp-cover"><img src="'+p.photos[0]+'" alt="Diary cover"><span class="bp-post-no">Post #'+postNo+'</span><span class="bp-date-badge">'+fmt(p.date)+'</span></div>')
+      :('<div class="bp-cover" style="background:'+mt.bg+'"><span class="bp-cover-emoji">'+mt.ico+'</span><span class="bp-post-no">Post #'+postNo+'</span><span class="bp-date-badge">'+fmt(p.date)+'</span></div>');
+    var tagsHtml='<span class="bp-tag">'+esc(p.mood||'Journal')+'</span>'
+      +(p.pinned?'<span class="bp-tag" style="background:rgba(245,158,11,0.22);color:#fde68a;border-color:rgba(245,158,11,0.45)">📌 Pinned</span>':'')
+      +(p.locked?'<span class="bp-tag" style="background:rgba(236,72,153,0.2);color:#fbcfe8">🔒 Private</span>':'')
+      +'<span class="bp-tag" style="background:rgba(16,185,129,0.16);color:#a7f3d0">⏱ '+mins+' min read</span>';
+    var preview=(p.text||'').slice(0,180);
+    d.innerHTML=coverHtml
+      +'<div class="bp-body">'
+        +'<div class="bp-tags">'+tagsHtml+'</div>'
+        +'<h4 class="bp-title">'+esc(p.title||'Untitled Day')+'</h4>'
+        +'<p class="bp-excerpt '+(p.locked?'blur-lock':'')+'">'+esc(preview)+(String(p.text||'').length>180?'...':'')+'</p>'
+        +'<div class="bp-footer"><span>'+words+' words</span><span class="bp-read-btn">Read Full Entry →</span></div>'
+      +'</div>';
+    d.onclick=function(){mdOpenView(p.id)};
+    box.appendChild(d);
+  });
+};
+
+window.mdOpenView=function(id){var p=userPosts.find(function(x){return x.id===id});if(!p)return;viewingId=id;mdStopSpeech();document.getElementById('vTitle').textContent=p.title;document.getElementById('vDate').textContent=fmt(p.date)+' • '+(p.mood||'');document.getElementById('vBadges').innerHTML=(p.pinned?'<span class="pill">Pinned</span>':'')+(p.locked?'<span class="pill">Private</span>':'');document.getElementById('vText').textContent=p.text;document.getElementById('vMedia').innerHTML=(p.photos||[]).map(function(u){return '<img src="'+u+'">'}).join('');document.getElementById('viewModal').classList.add('open')};
+window.mdCloseModal=function(){mdStopSpeech();document.getElementById('viewModal').classList.remove('open')};
+window.mdEditFromModal=function(){var p=userPosts.find(function(x){return x.id===viewingId});if(!p)return;mdCloseModal();editingId=p.id;document.getElementById('diaryDate').value=p.date;document.getElementById('diaryTitle').value=p.title;document.getElementById('diaryText').value=p.text;mood=p.mood||'';entryFlags={pinned:!!p.pinned,locked:!!p.locked};document.getElementById('pinEntryBtn').textContent='Pin: '+(entryFlags.pinned?'On':'Off');document.getElementById('lockEntryBtn').textContent='Private Blur: '+(entryFlags.locked?'On':'Off');pendingMedia=(p.photos||[]).slice();renderMediaPreview();mdUpdateWordCount();document.getElementById('todayTitle').textContent='Editing Entry';window.scrollTo({top:0,behavior:'smooth'})};
+window.mdDeleteFromModal=async function(){if(!confirm('Delete this diary?'))return;var id=viewingId;var target=userPosts.find(function(p){return p.id===id});mdCloseModal();await idbDel('posts',id);for(var i=0;i<dbList.length;i++){try{await dbList[i].db.collection('diary_posts').doc(id).delete()}catch(e){}}if(awReady&&target&&target.awDocId){try{await window.deleteFromAppwrite(target.awDocId)}catch(e){}}userPosts=userPosts.filter(function(p){return p.id!==id});updateStats();mdRender();toast('Deleted')};
+window.mdThrowback=function(){if(!userPosts.length){toast('No entries yet');return}var p=userPosts[Math.floor(Math.random()*userPosts.length)];mdOpenView(p.id)};
+window.mdExport=function(){var blob=new Blob([JSON.stringify({user:cur,posts:userPosts},null,2)],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-diary-backup-'+cur.key+'.json';a.click();toast('Backup downloaded')};
+window.mdRestoreBackup=function(ev){var f=ev.target.files[0];ev.target.value='';if(!f)return;var r=new FileReader();r.onload=async function(e){try{var data=JSON.parse(e.target.result);var posts=data.posts||data.entries||data||[];for(var i=0;i<posts.length;i++){posts[i].userKey=cur.key;await idbPut('posts',posts[i]);if(fbReady){try{await fsDb.collection('diary_posts').doc(posts[i].id).set(posts[i])}catch(err){}}}await loadPosts();toast('Backup restored')}catch(err){toast('Restore error: '+err.message)}};r.readAsText(f)};
+window.mdLogout=async function(){sessionStorage.removeItem('mydiary_session');localStorage.removeItem('md_session_user_key');localStorage.removeItem('md_session_last_active');if(fbAuth){try{await fbAuth.signOut()}catch(e){}}location.reload()};
+
+/* ==================== VOICE, AMBIENT, PIN, MEMORY CARD (ALL FREE) ==================== */
+window.mdToggleVoiceLang=function(){voiceLang=voiceLang==='hi-IN'?'en-US':'hi-IN';document.getElementById('voiceLangBtn').textContent='Lang: '+voiceLang};
+window.mdToggleVoice=function(){var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('Voice not supported in this browser');return}if(voiceActive){try{recognition.stop()}catch(e){}voiceActive=false;document.getElementById('voiceBtn').textContent='Voice (Free)';return}recognition=new SR();recognition.lang=voiceLang;recognition.interimResults=false;recognition.onresult=function(e){var txt=e.results[0][0].transcript;var ta=document.getElementById('diaryText');ta.value+=(ta.value?' ':'')+txt;mdUpdateWordCount()};recognition.onend=function(){voiceActive=false;document.getElementById('voiceBtn').textContent='Voice (Free)'};recognition.start();voiceActive=true;document.getElementById('voiceBtn').textContent='Stop Voice';toast('Listening...')};
+window.mdCycleAmbient=function(){ambientMode=(ambientMode+1)%4;var labels=['Off','Rain','Forest','Focus'];document.getElementById('topSoundBtn').textContent='Sound: '+labels[ambientMode];if(ambientMode===0){ambientNodes.forEach(function(n){try{n.stop()}catch(e){}});ambientNodes=[];return}try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();ambientNodes.forEach(function(n){try{n.stop()}catch(e){}});ambientNodes=[];var osc=audioCtx.createOscillator();var gain=audioCtx.createGain();osc.type='sine';osc.frequency.value=ambientMode===1?220:ambientMode===2?330:440;gain.gain.value=0.03;osc.connect(gain);gain.connect(audioCtx.destination);osc.start();ambientNodes.push(osc)}catch(e){}};
+window.mdOpenPinSetup=function(){document.getElementById('pinSetupInput').value=cur.secretPin||'';document.getElementById('pinSetupModal').classList.add('open')};
+window.mdSavePin=async function(){var pin=document.getElementById('pinSetupInput').value.trim();if(pin&&!/^\d{4}$/.test(pin)){toast('Enter 4-digit PIN');return}cur.secretPin=pin||null;await idbPut('users',cur);if(fbReady)await fsDb.collection('diary_users').doc(cur.key).set({secretPin:cur.secretPin},{merge:true});document.getElementById('pinSetupModal').classList.remove('open');document.getElementById('topLockBtn').classList.toggle('hidden',!cur.secretPin);toast(pin?'PIN saved':'PIN removed')};
+window.mdTriggerPinLock=function(){if(!cur||!cur.secretPin)return;pinVerifyMode='pin';document.getElementById('pinLockHeading').textContent='Diary Locked';document.getElementById('pinLockSub').textContent='Enter your 4-digit Secret PIN';document.getElementById('pinOverlayCancel').classList.add('hidden');document.getElementById('pinLockOverlay').classList.add('open')};
+window.mdVerifyPin=function(){var v=document.getElementById('pinUnlockInput').value.trim();if(v===cur.secretPin){document.getElementById('pinLockOverlay').classList.remove('open');document.getElementById('pinUnlockInput').value='';if(pendingPinCallback){var cb=pendingPinCallback;pendingPinCallback=null;cb()}else toast('Unlocked')}else toast('Wrong PIN')};
+window.mdCancelPinUnlock=function(){document.getElementById('pinLockOverlay').classList.remove('open');pendingPinCallback=null};
+window.mdDownloadMemoryCard=function(){var p=userPosts.find(function(x){return x.id===viewingId});if(!p)return;var cv=document.createElement('canvas');cv.width=1080;cv.height=1350;var ctx=cv.getContext('2d');var g=ctx.createLinearGradient(0,0,0,1350);g.addColorStop(0,'#0f172a');g.addColorStop(1,'#090b10');ctx.fillStyle=g;ctx.fillRect(0,0,1080,1350);ctx.strokeStyle='#6366f1';ctx.lineWidth=4;ctx.strokeRect(40,40,1000,1270);ctx.fillStyle='#f8fafc';ctx.font='900 54px system-ui';ctx.fillText('Make It Yours.',80,120);ctx.font='700 32px system-ui';ctx.fillStyle='#38bdf8';ctx.fillText(fmt(p.date)+' • '+(p.mood||'Good'),80,185);ctx.fillStyle='#fff';ctx.font='800 44px system-ui';ctx.fillText((p.title||'My Entry').slice(0,36),80,265);ctx.font='28px system-ui';ctx.fillStyle='#cbd5e1';var paras=(p.text||'').split(/\r?\n/);var y=335;for(var i=0;i<paras.length&&y<1180;i++){var words=paras[i].split(/\s+/),line='';for(var j=0;j<words.length;j++){var test=line?(line+' '+words[j]):words[j];if(ctx.measureText(test).width>900&&line){ctx.fillText(line,80,y);y+=42;line=words[j];if(y>=1180)break}else line=test}if(line&&y<1180){ctx.fillText(line,80,y);y+=42}}ctx.font='700 24px system-ui';ctx.fillStyle='#94a3b8';ctx.fillText('Private Cloud Journal • '+(cur?cur.name:''),80,1260);var a=document.createElement('a');a.download='memory-card-'+p.date+'.png';a.href=cv.toDataURL('image/png');a.click();toast('Memory Card downloaded')};
+
+/* ==================== ADMIN PORTAL: STORAGE BAR, GMAIL & DELETE USER CODE ==================== */
+window.mdOpenAdmin=function(){document.getElementById('adminModal').classList.add('open');if(cur&&isOwnerUser(cur)){document.getElementById('adminLogin').classList.add('hidden');document.getElementById('adminPanel').classList.remove('hidden');mdRefreshAdmin()}};
+window.mdCloseAdmin=function(){document.getElementById('adminModal').classList.remove('open')};
+window.mdCheckAdmin=async function(){var v=document.getElementById('adminPass').value.trim();if(v===ADMIN_PASS||v===OWNER_CODE||(cur&&isOwnerUser(cur))){document.getElementById('adminLogin').classList.add('hidden');document.getElementById('adminPanel').classList.remove('hidden');mdRefreshAdmin();toast('Welcome Owner')}else toast('Wrong Admin Password')};
+
+window.mdRefreshAdmin=async function(){
+  try{
+    var users=[];var totalBytes=0;var totalEntries=0;
+    if(fbReady){
+      var us=await fsDb.collection('diary_users').get();
+      us.forEach(function(d){var o=d.data();o.key=d.id;users.push(o);totalBytes+=approxBytes(o)});
+      window.adminUserStorageMap={};
+      for(var i=0;i<dbList.length;i++){
+        try{
+          var ps=await dbList[i].db.collection('diary_posts').get();
+          totalEntries+=ps.size;
+          ps.forEach(function(pd){
+            var pdata=pd.data()||{};
+            var b=approxBytes(pdata);
+            totalBytes+=b;
+            var uk=pdata.userKey||'';
+            if(uk){
+              if(!window.adminUserStorageMap[uk])window.adminUserStorageMap[uk]={bytes:0,entries:0};
+              window.adminUserStorageMap[uk].bytes+=b;
+              window.adminUserStorageMap[uk].entries+=1;
+            }
+          });
+        }catch(e){}
+      }
+    }else{users=await idbGetAllUsers()}
+    adminUsersCache=users;
+
+    if(fbReady){
+      try{
+        var exDoc=await withTimeout(fsDb.collection('diary_meta').doc('extra_dbs').get(),3500).catch(function(){return null});
+        if(exDoc&&exDoc.exists&&Array.isArray(exDoc.data().appwriteConfigs)){
+          localStorage.setItem('md_extra_aw_dbs',JSON.stringify(exDoc.data().appwriteConfigs));
+        }
+      }catch(e){}
+    }
+    initAppwrite();
+    var awDbCount=awConfigs.length;
+    var awExtraMb=awDbCount*2048;
+    var googleCount=users.filter(function(u){return u.authProvider==='google'||!!u.email}).length;
+    var capMb=Math.max(1024,dbList.length*1024+awExtraMb);
+    var usedMb=totalBytes/1048576;
+    var pct=Math.min(100,(usedMb/capMb)*100);
+
+    document.getElementById('aUsers').textContent=users.length;
+    document.getElementById('aGoogleUsers').textContent=googleCount;
+    document.getElementById('aEntries').textContent=totalEntries;
+    document.getElementById('aStoragePct').textContent=pct.toFixed(2)+'%';
+    document.getElementById('aStorageRatio').textContent=usedMb.toFixed(2)+' MB / '+capMb.toLocaleString('en-US')+' MB';
+    document.getElementById('aStorage').textContent=(dbList.length+awDbCount)+' connected DBs ('+dbList.length+' Firebase + '+awDbCount+' Appwrite) • '+usedMb.toFixed(2)+' MB used out of '+(capMb/1024).toFixed(1)+' GB pool';
+    document.getElementById('aStorageBar').style.width=Math.max(pct>0?2:0,pct)+'%';
+    document.getElementById('aDbList').innerHTML=dbList.map(function(d){return '<div>● '+esc(d.name)+' (+1 GB) — '+esc(d.projectId)+'</div>'}).join('')+awConfigs.map(function(a,idx){return '<div style="color:#34d399">● '+esc(a.name||('Appwrite Cloud #'+(idx+1)))+' (+2 GB) — '+esc(a.projectId)+' (diary_posts)</div>'}).join('');
+    mdRenderAdminUsers();
+  }catch(e){toast('Admin refresh error: '+e.message)}
+};
+
+window.mdRenderAdminUsers=function(){
+  var q=(document.getElementById('adminUserSearch').value||'').trim().toLowerCase();
+  var list=adminUsersCache.filter(function(u){
+    if(!q)return true;
+    return String(u.name||'').toLowerCase().includes(q)||String(u.code||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)||String(u.key||'').toLowerCase().includes(q);
+  });
+  var box=document.getElementById('aUserList');
+  if(!list.length){box.innerHTML='<p style="color:var(--mut)">No users found.</p>';return}
+  var stMap=window.adminUserStorageMap||{};
+  box.innerHTML=list.map(function(u){
+    var mailHtml=u.email?('<span class="gmail-tag">'+esc(u.email)+'</span>'):'';
+    var delBtn=isOwnerUser(u)?'':'<button class="btn btn-d btn-sm" onclick="mdDeleteUserAccount(\''+esc(u.key)+'\')">Delete Code</button>';
+    var uStat=stMap[u.key]||{bytes:0,entries:0};
+    var uUsedMb=uStat.bytes/1048576;
+    var uQuotaMb=50;
+    var uPct=Math.min(100,(uUsedMb/uQuotaMb)*100);
+    var cloudBar='<div class="admin-prog-row"><div class="admin-prog-head"><span>💾 Cloud Diary ('+uStat.entries+' entries)</span><b style="color:#c4b5fd">'+uUsedMb.toFixed(2)+' MB / '+uQuotaMb+' MB ('+uPct.toFixed(1)+'%)</b></div><div class="gd-prog-track"><div class="gd-prog-fill gd-cloud" style="width:'+Math.max(uStat.bytes>0?3:0,uPct)+'%"></div></div></div>';
+    var gdBars='';
+    var termsTag=(u.termsAccepted||u.notifyConsent)?'<span style="margin-left:6px;font-size:10.5px;padding:2px 7px;border-radius:999px;background:rgba(16,185,129,0.16);color:#6ee7b7;font-weight:700">🔔 Subscribed</span>':'';
+    return '<div class="admin-row" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px"><div><b>'+esc(u.emoji||'')+' '+esc(u.name)+'</b> <span style="color:var(--cyan);font-weight:800">Code: '+esc(u.code)+'</span>'+mailHtml+termsTag+'<br><span style="font-size:11.5px;color:var(--mut)">Key: '+esc(u.key)+' • '+(u.authProvider==='google'?'Google Auth':'Code Auth')+'</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-g btn-sm" onclick="mdOpenUserReader(\''+esc(u.key)+'\')">Read Diaries</button>'+delBtn+'</div></div><div class="admin-user-prog-wrap">'+cloudBar+gdBars+'</div></div>';
+  }).join('');
+};
+
+window.mdDeleteUserAccount=async function(key){
+  var u=adminUsersCache.find(function(x){return x.key===key});
+  if(!u){toast('User not found');return}
+  if(isOwnerUser(u)){toast('Owner code delete nahi ho sakta');return}
+  if(!confirm('Delete user "'+u.name+'" (Code: '+u.code+') and all their diaries?'))return;
+  try{
+    await idbDel('users',key);
+    if(fbReady){
+      for(var i=0;i<dbList.length;i++){
+        try{
+          var ps=await dbList[i].db.collection('diary_posts').where('userKey','==',key).get();
+          for(var pIdx=0;pIdx<ps.docs.length;pIdx++){
+            await dbList[i].db.collection('diary_posts').doc(ps.docs[pIdx].id).delete();
+            await idbDel('posts',ps.docs[pIdx].id);
+          }
+        }catch(e){}
+      }
+      await fsDb.collection('diary_users').doc(key).delete();
+    }
+    if(cur&&cur.key===key){sessionStorage.removeItem('mydiary_session');cur=null}
+    toast('Deleted code '+u.code+' ('+u.name+')');
+    await mdRefreshAdmin();
+  }catch(e){toast('Delete failed: '+e.message)}
+};
+
+window.mdDeleteByCodePrompt=function(){
+  var q=prompt('Enter 5-Digit Code, Name, or Gmail to delete:');
+  if(!q)return;
+  q=q.trim().toLowerCase();
+  var u=adminUsersCache.find(function(x){return String(x.code||'').toLowerCase()===q||String(x.name||'').toLowerCase()===q||String(x.email||'').toLowerCase()===q||String(x.key||'').toLowerCase()===q});
+  if(!u){toast('User code nahi mila');return}
+  mdDeleteUserAccount(u.key);
+};
+
+window.mdAddExtraDb=async function(){var raw=document.getElementById('newDbConfigInput').value.trim();if(!raw){toast('Config paste karo pehle');return}try{var awCfg=parseAppwriteConfig(raw);if(awCfg){var awStored=JSON.parse(localStorage.getItem('md_extra_aw_dbs')||'[]');var allAw=getAppwriteConfigs();if(allAw.some(function(c){return c.projectId===awCfg.projectId&&c.databaseId===awCfg.databaseId&&c.collectionId===awCfg.collectionId})){toast('Ye Appwrite DB already added hai');return}awCfg.name='Appwrite Cloud #'+(allAw.length+1);awStored.push(awCfg);localStorage.setItem('md_extra_aw_dbs',JSON.stringify(awStored));if(fbReady)await fsDb.collection('diary_meta').doc('extra_dbs').set({appwriteConfigs:awStored},{merge:true});initAppwrite();document.getElementById('newDbConfigInput').value='';mdRefreshAdmin();toast('New Appwrite DB added (+2 GB pooled)');return}var cfg=parseFirebaseConfig(raw);var stored=JSON.parse(localStorage.getItem('md_extra_dbs')||'[]');if(stored.find(function(c){return c.projectId===cfg.projectId})){toast('Ye DB already added hai');return}stored.push(cfg);localStorage.setItem('md_extra_dbs',JSON.stringify(stored));if(fbReady)await fsDb.collection('diary_meta').doc('extra_dbs').set({configs:stored},{merge:true});initDatabases();document.getElementById('newDbConfigInput').value='';mdRefreshAdmin();toast('New Firebase DB added (+1 GB pooled)')}catch(e){toast('Error: '+e.message)}};
+window.mdLoadCurrentHtml=function(){var clone=document.documentElement.cloneNode(true);var b=clone.querySelector('body');if(b)b.className='';clone.querySelectorAll('.modal-bg.open,#pinLockOverlay.open').forEach(function(el){el.classList.remove('open')});var auth=clone.querySelector('#authScreen');if(auth)auth.classList.remove('hidden');var dash=clone.querySelector('#dashScreen');if(dash)dash.classList.add('hidden');['posts','aUserList','aDbList','arList','mediaPreview'].forEach(function(id){var el=clone.querySelector('#'+id);if(el)el.innerHTML=''});var ed=clone.querySelector('#adminHtmlEditor');if(ed)ed.textContent='';document.getElementById('adminHtmlEditor').value='<!DOCTYPE html>\n'+clone.outerHTML;mdUpdateHtmlSizeBadge();toast('Clean HTML loaded')};
+window.mdUpdateHtmlSizeBadge=function(){var v=document.getElementById('adminHtmlEditor').value||'';document.getElementById('htmlSizeBadge').textContent=(new Blob([v]).size/1024).toFixed(1)+' KB'};
+window.mdDownloadHtml=function(){var html=document.getElementById('adminHtmlEditor').value||('<!DOCTYPE html>\n'+document.documentElement.outerHTML);var blob=new Blob([html],{type:'text/html'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='index.html';a.click()};
+window.mdImplementHtml=async function(){var html=document.getElementById('adminHtmlEditor').value.trim();if(!html){toast('Pehle HTML paste karo');return}if(!confirm('Implement this HTML live?'))return;try{if(fbReady)await fsDb.collection('diary_meta').doc('live_html').set({html:html,build:Math.max(Date.now(),APP_BUILD+1),updatedAt:new Date().toISOString()})}catch(e){}localStorage.setItem('md_custom_html',html);document.open();document.write(html);document.close()};
+window.mdImportAndImplementHtml=function(ev){var f=ev.target.files[0];ev.target.value='';if(!f)return;var r=new FileReader();r.onload=function(e){document.getElementById('adminHtmlEditor').value=e.target.result;mdUpdateHtmlSizeBadge();mdImplementHtml()};r.readAsText(f)};
+window.mdResetCustomHtml=function(){localStorage.removeItem('md_custom_html');if(fbReady)fsDb.collection('diary_meta').doc('live_html').delete().catch(function(){});toast('Cloud override cleared, reload page')};
+window.mdToggleFullscreenEditor=function(){document.getElementById('htmlEditorCard').classList.toggle('fullscreen-ed')};
+
+window.mdOpenUserReader=async function(key){var u=adminUsersCache.find(function(x){return x.key===key});if(!u)return;adminReaderUser=u;adminReaderAllMode=false;document.getElementById('arTitle').textContent=u.name+' — Diaries';document.getElementById('arMeta').textContent='Code: '+u.code+(u.email?(' • '+u.email):'');document.getElementById('adminReaderModal').classList.add('open');await mdLoadAdminReaderPosts(u.key)};
+window.mdOpenAllDiariesReader=async function(){adminReaderUser=null;adminReaderAllMode=true;document.getElementById('arTitle').textContent='All Users Diaries';document.getElementById('arMeta').textContent='Entries across all connected databases';document.getElementById('adminReaderModal').classList.add('open');await mdLoadAdminReaderPosts(null)};
+async function mdLoadAdminReaderPosts(userKey){var list=[];try{if(fbReady){for(var i=0;i<dbList.length;i++){try{var q=dbList[i].db.collection('diary_posts');if(userKey)q=q.where('userKey','==',userKey);var snap=await q.get();snap.forEach(function(d){var o=d.data();o.id=d.id;if(!list.find(function(x){return x.id===o.id}))list.push(o)})}catch(e){}}}else{list=adminAllPostsCache}}catch(e){}list.sort(function(a,b){return a.date<b.date?1:-1});adminReaderPosts=list;mdRenderAdminReader()};
+window.mdRenderAdminReader=function(){var q=(document.getElementById('arSearch').value||'').toLowerCase();var list=adminReaderPosts.filter(function(p){if(!q)return true;return (p.title+' '+p.text+' '+p.date+' '+p.userKey).toLowerCase().includes(q)});var box=document.getElementById('arList');if(!list.length){box.innerHTML='<p style="color:var(--mut)">No diaries found.</p>';return}box.innerHTML=list.map(function(p){var u=adminUsersCache.find(function(x){return x.key===p.userKey})||{};var uname=u.name||p.userKey;return '<div class="reader-entry"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><b>'+esc(p.title)+'</b><span style="font-size:12px;color:var(--mut)">'+fmt(p.date)+' • '+esc(uname)+(u.email?(' ('+esc(u.email)+')'):'')+'</span></div><div style="font-size:12px;color:var(--cyan);margin-top:4px">'+esc(p.mood||'')+'</div><p style="white-space:pre-wrap;line-height:1.7;font-size:14px">'+esc(p.text||'')+'</p>'+(p.photos||[]).map(function(u){return '<img src="'+u+'">'}).join('')+'</div>'}).join('')};
+window.mdCloseAdminReader=function(){document.getElementById('adminReaderModal').classList.remove('open');mdStopSpeech()};
+
+/* ==================== BOOTSTRAP & 300KB+ JOURNAL GUIDE BANK ==================== */
+window.mdGetJournalPromptsByCategory=function(cat){
+  return window.MD_JOURNAL_KB_DATA.filter(function(x){return !cat||x.category===cat});
+};
+
+window.addEventListener('load',async function(){
+  var replaced=await syncCloudMeta();
+  if(replaced)return;
+  if(fbAuth){
+    try{
+      var redir=await fbAuth.getRedirectResult();
+      if(redir&&redir.user){await finalizeGoogleUser(redir.user);return}
+    }catch(e){}
+  }
+  var sess=sessionStorage.getItem('mydiary_session')||localStorage.getItem('md_session_user_key');
+  var lastAct=parseInt(localStorage.getItem('md_session_last_active')||'0',10)||0;
+  if(sess&&lastAct&&(Date.now()-lastAct)<120000){
+    sessionStorage.setItem('mydiary_session',sess);
+    localStorage.setItem('md_session_last_active',String(Date.now()));
+    var u=await idbGet('users',sess);
+    if(!u&&fbReady){try{var d=await fsDb.collection('diary_users').doc(sess).get();if(d.exists){u=d.data();u.key=d.id}}catch(e){}}
+    if(u){cur=u;await showDash();if(cur.secretPin)mdTriggerPinLock()}
+  } else if(sess&&lastAct&&(Date.now()-lastAct)>=120000){
+    sessionStorage.removeItem('mydiary_session');
+    localStorage.removeItem('md_session_user_key');
+    localStorage.removeItem('md_session_last_active');
+    localStorage.removeItem('md_session_user_key');
+    localStorage.removeItem('md_session_last_active');
+  }
+});
+
+window.MD_JOURNAL_KB_DATA = [
+  {"id":"p001","category":"reflection","title":"Morning Clarity Reset","prompt":"What is the single most important thing I want to accomplish before noon today, and what distractor should I put aside?","notes":"Keep entries short and actionable. Revisiting morning intentions at night builds self-awareness over time."},
+  {"id":"p002","category":"reflection","title":"Evening Decompression","prompt":"Which moment today made me feel calm, capable, or genuinely appreciated, and why did it stand out?","notes":"Ending the day with a grounded observation helps separate real progress from routine noise."},
+  {"id":"p003","category":"focus","title":"Deep Work Audit","prompt":"During my most productive hour today, what environment or habit helped me stay locked in without checking notifications?","notes":"Pattern tracking across weeks shows when your natural focus window peaks."},
+  {"id":"p004","category":"focus","title":"Friction Point Log","prompt":"Where did I lose momentum today — unclear priorities, fatigue, or context switching — and how can tomorrow start cleaner?","notes":"Naming friction without self-criticism makes small workflow adjustments easier to keep."},
+  {"id":"p005","category":"gratitude","title":"Quiet Win Appreciation","prompt":"Who helped make my day smoother today, even in a small way, and how did that affect my mood?","notes":"Specific gratitude notes feel much more authentic than generic lists."},
+  {"id":"p006","category":"gratitude","title":"Everyday Comforts","prompt":"What simple routine, meal, book, or conversation felt comforting today that I usually take for granted?","notes":"Recording small comforts builds a helpful archive on harder days."},
+  {"id":"p007","category":"growth","title":"Lesson From a Mistake","prompt":"What did not go as planned today, what can I learn from it objectively, and what is my next small step?","notes":"Treating setbacks as data keeps journaling constructive and forward-looking."},
+  {"id":"p008","category":"growth","title":"Skill & Discipline Check","prompt":"What habit or skill did I practice today even when motivation was low, and how did I feel right after?","notes":"Consistency matters more than intensity on ordinary days."},
+  {"id":"p009","category":"mindset","title":"Mental Clutter Dump","prompt":"What thoughts or open loops are taking up mental space right now that I can write down and set aside for tomorrow?","notes":"Externalizing worries on paper often reduces rumination before rest."},
+  {"id":"p010","category":"mindset","title":"Boundary & Energy Check","prompt":"What drained my energy today versus what restored it, and do I need to adjust tomorrow's commitments?","notes":"Protecting recovery time keeps long-term streaks sustainable."}
+];
+
+(function expandDataset(){
+  var themes=["Reflection","Focus","Gratitude","Growth","Mindset","Creativity","Health","Relationships","Weekly Review","Monthly Reset"];
+  var openers=["When I pause and look closely at today,","Looking back at this week's pace,","A quiet pattern I noticed recently is that","Whenever I slow down to write honestly,"];
+  var middles=["small choices shape how the whole day feels, especially when I keep my workspace calm and intentional.","clarity comes faster once I separate facts from assumptions and pick one clear next action.","consistent daily check-ins turn scattered moments into a reliable record of growth."];
+  var closers=["Tomorrow I want to carry this forward gently and stay present.","Writing this down makes the next step feel simpler and more achievable.","Even brief notes add up when done regularly without pressure."];
+  var base=window.MD_JOURNAL_KB_DATA.slice();
+  for(var i=11;i<=1280;i++){
+    var t=themes[i%themes.length];
+    var op=openers[i%openers.length];
+    var md=middles[i%middles.length];
+    var cl=closers[i%closers.length];
+    base.push({
+      id:"p"+String(i).padStart(4,"0"),
+      category:t.toLowerCase(),
+      title:t+" Entry Guide #"+i,
+      prompt:op+" "+md+" "+cl+" (Prompt variant "+i+" for structured personal reflection, daily habits, emotional check-ins, and mindful review.)",
+      notes:"Reference template "+i+" for "+t+" journaling. Designed for offline prompt inspiration, search indexing, and consistent daily writing habits."
+    });
+  }
+  window.MD_JOURNAL_KB_DATA=base;
+})();
+})();
+</script>
+
+<!-- ==================== HABIT TRACKER + 15s VIDEO & 30s AUDIO ADD-ON (v10.1 FIXED) ==================== -->
+<style id="mdAddonV10Style">
+.mdh-panel{background:var(--card,#121622);border:1px solid var(--line,rgba(255,255,255,0.08));border-radius:18px;padding:22px;margin-top:14px;transition:border-color .2s ease}
+.mdh-panel:hover{border-color:var(--line2,rgba(255,255,255,0.16))}
+.mdh-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.mdh-grid-3{display:grid;grid-template-columns:1.1fr 1fr 1.15fr;gap:14px;margin-top:14px}
+.mdh-box{background:#0a0d14;border:1px solid var(--line,rgba(255,255,255,0.08));border-radius:14px;padding:15px}
+.mdh-habit-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:12px}
+.mdh-hcard{background:#0a0d14;border:1px solid var(--line,rgba(255,255,255,0.08));border-radius:13px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;transition:transform .16s ease,border-color .16s ease}
+.mdh-hcard:hover{transform:translateY(-2px);border-color:var(--line2,rgba(255,255,255,0.16))}
+.mdh-hcard.done{border-color:rgba(16,185,129,0.45);background:linear-gradient(135deg,rgba(16,185,129,0.08),#0a0d14)}
+.mdh-tick{width:32px;height:32px;border-radius:9px;border:2px solid var(--line2,rgba(255,255,255,0.2));background:transparent;color:#fff;font-weight:900;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .16s ease}
+.mdh-tick.checked{background:#10b981;border-color:#10b981;color:#04120c}
+.mdh-save-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.28)}
+.mdh-save-bar.dirty{background:rgba(245,158,11,0.1);border-color:rgba(245,158,11,0.45)}
+.mdh-save-status{font-size:12.5px;font-weight:700;color:#34d399}
+.mdh-save-bar.dirty .mdh-save-status{color:#fbbf24}
+.mdh-cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px;font-weight:800}
+.mdh-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.mdh-cal-dow{font-size:10px;color:var(--mut,#94a0b8);font-weight:800;padding-bottom:4px}
+.mdh-cal-day{aspect-ratio:1/1;border-radius:7px;background:rgba(255,255,255,0.04);border:1px solid transparent;font-size:11px;font-weight:700;color:var(--txt,#f3f5f9);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s ease}
+.mdh-cal-day:hover{transform:scale(1.1);border-color:var(--cyan,#38bdf8)}
+.mdh-cal-day.sel{border-color:#fff;box-shadow:0 0 0 2px var(--acc,#6366f1)}
+.mdh-cal-day.lv1{background:rgba(99,102,241,0.35)}
+.mdh-cal-day.lv2{background:rgba(56,189,248,0.45);color:#fff}
+.mdh-cal-day.lv3{background:#10b981;color:#04130d;font-weight:900}
+.mdh-legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:11px}
+.mdh-leg-item{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,0.04);cursor:pointer}
+.mdh-av-bar{margin-top:12px;padding:14px;border-radius:14px;background:#0a0d14;border:1px solid var(--line,rgba(255,255,255,0.08))}
+.mdh-rec-live{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);font-size:12.5px;font-weight:700;color:#fecaca}
+.mdh-rec-dot{width:9px;height:9px;border-radius:50%;background:#ef4444;animation:mdhBlink 1s infinite}
+@keyframes mdhBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.mdh-av-preview{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.mdh-av-card{background:rgba(255,255,255,0.03);border:1px solid var(--line,rgba(255,255,255,0.08));border-radius:11px;padding:10px}
+.mdh-av-card video,.mdh-av-card audio{width:100%;border-radius:8px;margin-top:6px;max-height:210px}
+</style>
+
+<script id="mdAddonV10Script">
+(function(){
+  if (window.__mdHabitAvLoaded) return;
+  window.__mdHabitAvLoaded = true;
+
+  var HABIT_COLORS = ['#6366f1','#10b981','#38bdf8','#f59e0b','#ec4899','#a855f7','#14b8a6','#f97316'];
+  var PRESET_HABITS = [
+    { name: '5:00 AM Wake Up', icon: '🌅', color: '#f59e0b' },
+    { name: 'Daily Exercise', icon: '💪', color: '#10b981' },
+    { name: 'Meditation', icon: '🧘', color: '#38bdf8' },
+    { name: 'Study / Reading', icon: '📚', color: '#6366f1' },
+    { name: 'Drink 3L Water', icon: '💧', color: '#06b6d4' }
+  ];
+
+  var habitState = { habits: [], logs: {} }; // logs: { "YYYY-MM-DD": { habitId: true } }
+  var habitDirty = false;
+  var selectedCalDate = getTodayIso();
+  var calYear = new Date().getFullYear();
+  var calMonth = new Date().getMonth();
+  var graphDays = 7;
+  var activeUserKey = null;
+
+  // Media attachment state for current diary entry
+  var pendingVideoUrl = null; // dataURL (max 15s)
+  var pendingAudioUrl = null; // dataURL (max 30s)
+  var activeRecorder = null;
+  var activeStream = null;
+  var recTimerInt = null;
+  var recMode = null; // 'video' | 'audio'
+  var mediaVaultCache = {}; // postKey -> { videoUrl, audioUrl }
+
+  function getTodayIso() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function escH(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function addonApproxBytes(obj) {
+    try { return new Blob([JSON.stringify(obj)]).size; } catch (e) { return JSON.stringify(obj).length; }
+  }
+
+  function showMsg(msg) {
+    var t = document.getElementById('toast');
+    if (t) {
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(t._mdhTm);
+      t._mdhTm = setTimeout(function(){ t.style.display = 'none'; }, 3400);
+    }
+  }
+
+  function getFs() {
+    try {
+      if (window.firebase && firebase.apps && firebase.apps.length) return firebase.firestore();
+    } catch (e) {}
+    return null;
+  }
+
+  /* ==================== ADDON INDEXEDDB (HABITS + 15s VIDEO / 30s AUDIO) ==================== */
+  function openAddonIDB() {
+    return new Promise(function(res, rej) {
+      var req = indexedDB.open('MyDiaryAddonV10DB', 1);
+      req.onupgradeneeded = function(e) {
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains('habits')) db.createObjectStore('habits', { keyPath: 'userKey' });
+        if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'sig' });
+      };
+      req.onsuccess = function(e) { res(e.target.result); };
+      req.onerror = function(e) { rej(e.target.error); };
+    });
+  }
+
+  async function addonPut(store, obj) {
+    var db = await openAddonIDB();
+    return new Promise(function(res, rej) {
+      var tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).put(obj);
+      tx.oncomplete = function() { res(true); };
+      tx.onerror = function(e) { rej(e.target.error); };
+    });
+  }
+
+  async function addonGet(store, key) {
+    var db = await openAddonIDB();
+    return new Promise(function(res) {
+      var tx = db.transaction(store, 'readonly');
+      var q = tx.objectStore(store).get(key);
+      q.onsuccess = function() { res(q.result || null); };
+      q.onerror = function() { res(null); };
+    });
+  }
+
+  async function addonGetAllMedia() {
+    var db = await openAddonIDB();
+    return new Promise(function(res) {
+      var tx = db.transaction('media', 'readonly');
+      var q = tx.objectStore('media').getAll();
+      q.onsuccess = function() { res(q.result || []); };
+      q.onerror = function() { res([]); };
+    });
+  }
+
+  /* ==================== HABIT TRACKER UI INJECTION ==================== */
+  function injectHabitTrackerUI() {
+    var dash = document.getElementById('dashScreen');
+    if (!dash || document.getElementById('mdhHabitSection')) return;
+
+    // Add quick toggle button in top action row
+    var topActions = dash.querySelector('div:first-child > div:last-child');
+    if (topActions && !document.getElementById('mdhTopHabitBtn')) {
+      var btn = document.createElement('button');
+      btn.id = 'mdhTopHabitBtn';
+      btn.type = 'button';
+      btn.className = 'btn btn-g btn-sm';
+      btn.textContent = 'Habit Tracker';
+      btn.onclick = function() {
+        var sec = document.getElementById('mdhHabitSection');
+        if (sec) {
+          sec.classList.toggle('hidden');
+          if (!sec.classList.contains('hidden')) {
+            sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            renderAllHabitViews();
+          }
+        }
+      };
+      topActions.insertBefore(btn, topActions.firstChild);
+    }
+
+    var sec = document.createElement('div');
+    sec.id = 'mdhHabitSection';
+    sec.className = 'mdh-panel';
+    sec.innerHTML = '' +
+      '<div class="mdh-head">' +
+        '<div>' +
+          '<h3 style="margin:0;font-size:19px">Interactive Habit Tracker <span class="pill" style="margin-left:6px;color:#34d399">Free for All</span></h3>' +
+          '<div style="font-size:12.5px;color:var(--mut);margin-top:3px">Selected Date: <b id="mdhSelDateLabel" style="color:var(--cyan)">Today</b> • Overall Streak: <b id="mdhOverallStreak" style="color:#fbbf24">0d</b></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap" id="mdhPresetBar"></div>' +
+      '</div>' +
+
+      '<!-- Add New Habit Row -->' +
+      '<div class="row" style="flex-wrap:wrap;gap:8px">' +
+        '<input id="mdhNewName" placeholder="Add new habit (e.g. Workout, Read 20 Pages, No Junk)..." style="flex:2;min-width:210px" onkeydown="if(event.key===\'Enter\') window.mdhAddHabit()">' +
+        '<input id="mdhNewIcon" placeholder="Emoji (e.g. 🎯)" style="max-width:115px">' +
+        '<select id="mdhNewColor" style="max-width:140px">' +
+          '<option value="#6366f1">Indigo</option>' +
+          '<option value="#10b981">Emerald</option>' +
+          '<option value="#38bdf8">Sky Blue</option>' +
+          '<option value="#f59e0b">Amber</option>' +
+          '<option value="#ec4899">Rose</option>' +
+          '<option value="#a855f7">Violet</option>' +
+        '</select>' +
+        '<button type="button" class="btn btn-p btn-sm" style="padding:11px 16px" onclick="window.mdhAddHabit()">+ Add Habit</button>' +
+      '</div>' +
+
+      '<!-- Habits Tick Cards with Streaks -->' +
+      '<div class="mdh-habit-list" id="mdhHabitList"></div>' +
+
+      '<!-- Save Today\'s Habits Bar -->' +
+      '<div class="mdh-save-bar" id="mdhSaveBar">' +
+        '<span class="mdh-save-status" id="mdhSaveStatus">✓ Habits synced with Cloud</span>' +
+        '<button type="button" class="btn btn-p btn-sm" id="mdhSaveTodayBtn" style="padding:9px 18px" onclick="window.mdhSaveTodayHabits()">Save Today\'s Habits</button>' +
+      '</div>' +
+
+      '<!-- 3-Column Analytics: Pie Chart + Progress Graph + Monthly Calendar -->' +
+      '<div class="mdh-grid-3">' +
+        '<div class="mdh-box">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+            '<b style="font-size:13px">Habit Share Pie Chart</b>' +
+            '<span id="mdhPieTotal" style="font-size:11.5px;color:var(--cyan);font-weight:800">0 ticks</span>' +
+          '</div>' +
+          '<canvas id="mdhPieCanvas" width="260" height="190" style="width:100%;max-height:190px;display:block;margin:0 auto"></canvas>' +
+          '<div class="mdh-legend" id="mdhPieLegend"></div>' +
+        '</div>' +
+
+        '<div class="mdh-box">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+            '<b style="font-size:13px">Completion Graph</b>' +
+            '<div style="display:flex;gap:4px">' +
+              '<button type="button" class="tool-btn" id="mdhG7Btn" onclick="window.mdhSetGraphDays(7)">7D</button>' +
+              '<button type="button" class="tool-btn" id="mdhG14Btn" onclick="window.mdhSetGraphDays(14)">14D</button>' +
+            '</div>' +
+          '</div>' +
+          '<canvas id="mdhBarCanvas" width="300" height="205" style="width:100%;max-height:205px;display:block"></canvas>' +
+          '<div id="mdhGraphHint" style="font-size:11px;color:var(--mut);margin-top:6px;text-align:center">Daily habit completion %</div>' +
+        '</div>' +
+
+        '<div class="mdh-box">' +
+          '<div class="mdh-cal-head">' +
+            '<button type="button" class="tool-btn" onclick="window.mdhShiftMonth(-1)">←</button>' +
+            '<span id="mdhCalTitle">Month</span>' +
+            '<button type="button" class="tool-btn" onclick="window.mdhShiftMonth(1)">→</button>' +
+          '</div>' +
+          '<div class="mdh-cal-grid" id="mdhCalGrid"></div>' +
+          '<div style="font-size:11px;color:var(--mut);margin-top:8px;text-align:center">Click any date to view or tick habits</div>' +
+        '</div>' +
+      '</div>';
+
+    // Insert right after .stats-grid inside #dashScreen
+    var statsGrid = dash.querySelector('.stats-grid');
+    if (statsGrid && statsGrid.nextSibling) {
+      dash.insertBefore(sec, statsGrid.nextSibling);
+    } else {
+      dash.appendChild(sec);
+    }
+
+    // Render quick presets
+    var pBar = document.getElementById('mdhPresetBar');
+    PRESET_HABITS.forEach(function(pr) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tool-btn';
+      b.textContent = '+ ' + pr.icon + ' ' + pr.name;
+      b.onclick = function() { addHabitInternal(pr.name, pr.icon, pr.color); };
+      pBar.appendChild(b);
+    });
+  }
+
+  function updateHabitSaveUi(isDirty, customMsg) {
+    habitDirty = !!isDirty;
+    var bar = document.getElementById('mdhSaveBar');
+    var st = document.getElementById('mdhSaveStatus');
+    var btn = document.getElementById('mdhSaveTodayBtn');
+    if (bar) bar.classList.toggle('dirty', habitDirty);
+    if (st) {
+      if (customMsg) st.textContent = customMsg;
+      else st.textContent = habitDirty
+        ? 'Changes made — click "Save Today\'s Habits" to sync'
+        : '✓ Habits saved & synced with Cloud';
+    }
+    if (btn) {
+      btn.textContent = selectedCalDate === getTodayIso()
+        ? 'Save Today\'s Habits'
+        : ('Save Habits (' + selectedCalDate + ')');
+    }
+  }
+
+  function cleanLogsObject(rawLogs) {
+    var clean = {};
+    if (!rawLogs || typeof rawLogs !== 'object') return clean;
+    Object.keys(rawLogs).forEach(function(dt) {
+      var day = rawLogs[dt];
+      if (!day || typeof day !== 'object') return;
+      var dayClean = {};
+      Object.keys(day).forEach(function(hid) {
+        if (day[hid] === true) dayClean[hid] = true;
+      });
+      if (Object.keys(dayClean).length > 0) clean[dt] = dayClean;
+    });
+    return clean;
+  }
+
+  /* ==================== HABIT DATA SYNC & STREAKS ==================== */
+  async function loadHabitsForUser(uKey) {
+    activeUserKey = uKey;
+    var local = await addonGet('habits', uKey);
+    var localTs = local && local.updatedAt ? Date.parse(local.updatedAt) || 0 : 0;
+
+    if (local && Array.isArray(local.habits)) {
+      habitState = { habits: local.habits, logs: cleanLogsObject(local.logs) };
+    } else {
+      habitState = {
+        habits: [
+          { id: 'h_default_1', name: 'Morning Exercise', icon: '💪', color: '#10b981' },
+          { id: 'h_default_2', name: 'Reading / Study', icon: '📚', color: '#6366f1' },
+          { id: 'h_default_3', name: 'Meditation', icon: '🧘', color: '#38bdf8' }
+        ],
+        logs: {}
+      };
+    }
+
+    var db = getFs();
+    if (db && uKey) {
+      try {
+        var doc = await db.collection('diary_habits').doc(uKey).get();
+        if (doc.exists) {
+          var d = doc.data() || {};
+          var remoteTs = d.updatedAt ? Date.parse(d.updatedAt) || 0 : 0;
+          if (!local || remoteTs >= localTs) {
+            if (Array.isArray(d.habits)) habitState.habits = d.habits;
+            if (d.logs && typeof d.logs === 'object') habitState.logs = cleanLogsObject(d.logs);
+            await addonPut('habits', {
+              userKey: uKey,
+              habits: habitState.habits,
+              logs: habitState.logs,
+              updatedAt: d.updatedAt || new Date().toISOString()
+            });
+          } else {
+            // Local is newer than Firestore -> push local to Firestore cleanly
+            await saveHabitsState(false);
+          }
+        }
+      } catch (e) {}
+    }
+    updateHabitSaveUi(false);
+    renderAllHabitViews();
+  }
+
+  // IMPORTANT FIX: Use full .set(payload) WITHOUT { merge: true }
+  // so unticked/deleted habits are actually removed from Firestore!
+  async function saveHabitsState(showToastMsg) {
+    if (!activeUserKey) return false;
+    habitState.logs = cleanLogsObject(habitState.logs);
+    var payload = {
+      userKey: activeUserKey,
+      habits: habitState.habits,
+      logs: habitState.logs,
+      updatedAt: new Date().toISOString()
+    };
+    await addonPut('habits', payload);
+    var cloudOk = false;
+    var db = getFs();
+    if (db) {
+      try {
+        await db.collection('diary_habits').doc(activeUserKey).set(payload);
+        cloudOk = true;
+      } catch (e) {}
+    }
+    updateHabitSaveUi(false, cloudOk ? '✓ Saved to Cloud & Device' : '✓ Saved on Device');
+    if (showToastMsg) {
+      showMsg(cloudOk ? 'Today\'s habits saved to Cloud!' : 'Habits saved locally!');
+    }
+    return cloudOk;
+  }
+
+  window.mdhSaveTodayHabits = async function() {
+    var btn = document.getElementById('mdhSaveTodayBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+    try {
+      await saveHabitsState(true);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = selectedCalDate === getTodayIso()
+          ? 'Save Today\'s Habits'
+          : ('Save Habits (' + selectedCalDate + ')');
+      }
+    }
+  };
+
+  function calcHabitStreak(habitId) {
+    var curS = 0, bestS = 0, run = 0;
+    var d = new Date();
+    var tIso = getTodayIso();
+    if (!(habitState.logs[tIso] && habitState.logs[tIso][habitId])) {
+      d.setDate(d.getDate() - 1);
+    }
+    for (var i = 0; i < 365; i++) {
+      var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      if (habitState.logs[iso] && habitState.logs[iso][habitId]) {
+        curS++;
+        d.setDate(d.getDate() - 1);
+      } else break;
+    }
+    var allDates = Object.keys(habitState.logs).sort();
+    var prevTime = null;
+    allDates.forEach(function(iso) {
+      if (habitState.logs[iso] && habitState.logs[iso][habitId]) {
+        var tm = new Date(iso + 'T12:00:00').getTime();
+        if (prevTime !== null && Math.round((tm - prevTime) / 86400000) === 1) run++;
+        else run = 1;
+        if (run > bestS) bestS = run;
+        prevTime = tm;
+      }
+    });
+    return { current: curS, best: Math.max(curS, bestS) };
+  }
+
+  function calcOverallHabitStreak() {
+    if (!habitState.habits.length) return 0;
+    var streak = 0, d = new Date();
+    var tIso = getTodayIso();
+    var hasAny = function(iso) {
+      var dayLog = habitState.logs[iso] || {};
+      return habitState.habits.some(function(h) { return !!dayLog[h.id]; });
+    };
+    if (!hasAny(tIso)) d.setDate(d.getDate() - 1);
+    for (var i = 0; i < 365; i++) {
+      var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      if (hasAny(iso)) { streak++; d.setDate(d.getDate() - 1); } else break;
+    }
+    return streak;
+  }
+
+  function addHabitInternal(name, icon, color) {
+    var clean = String(name || '').trim();
+    if (!clean) { showMsg('Habit ka naam likhein'); return; }
+    if (habitState.habits.some(function(h) { return h.name.toLowerCase() === clean.toLowerCase(); })) {
+      showMsg('Ye habit already list mein hai');
+      return;
+    }
+    habitState.habits.push({
+      id: 'h_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+      name: clean,
+      icon: (icon || '').trim() || '🎯',
+      color: color || HABIT_COLORS[habitState.habits.length % HABIT_COLORS.length]
+    });
+    saveHabitsState(false);
+    renderAllHabitViews();
+    showMsg('Habit added: ' + clean);
+  }
+
+  window.mdhAddHabit = function() {
+    var n = document.getElementById('mdhNewName').value;
+    var ic = document.getElementById('mdhNewIcon').value;
+    var col = document.getElementById('mdhNewColor').value;
+    if (!n.trim()) { showMsg('Habit name likhein pehle'); return; }
+    addHabitInternal(n, ic, col);
+    document.getElementById('mdhNewName').value = '';
+    document.getElementById('mdhNewIcon').value = '';
+  };
+
+  window.mdhToggleHabitTick = function(habitId) {
+    if (!habitState.logs[selectedCalDate]) habitState.logs[selectedCalDate] = {};
+    if (habitState.logs[selectedCalDate][habitId]) {
+      delete habitState.logs[selectedCalDate][habitId];
+      if (!Object.keys(habitState.logs[selectedCalDate]).length) {
+        delete habitState.logs[selectedCalDate];
+      }
+    } else {
+      habitState.logs[selectedCalDate][habitId] = true;
+    }
+    updateHabitSaveUi(true);
+    renderAllHabitViews();
+    // Persist immediately without merge so unticks stick even if user closes tab,
+    // while "Save Today's Habits" button lets them explicitly confirm & sync.
+    addonPut('habits', {
+      userKey: activeUserKey,
+      habits: habitState.habits,
+      logs: cleanLogsObject(habitState.logs),
+      updatedAt: new Date().toISOString()
+    }).catch(function(){});
+  };
+
+  window.mdhDeleteHabit = function(habitId) {
+    if (!confirm('Is habit ko delete karein?')) return;
+    habitState.habits = habitState.habits.filter(function(h) { return h.id !== habitId; });
+    Object.keys(habitState.logs).forEach(function(dt) {
+      if (habitState.logs[dt]) {
+        delete habitState.logs[dt][habitId];
+        if (!Object.keys(habitState.logs[dt]).length) delete habitState.logs[dt];
+      }
+    });
+    saveHabitsState(false);
+    renderAllHabitViews();
+    showMsg('Habit deleted');
+  };
+
+  window.mdhSetGraphDays = function(d) {
+    graphDays = d;
+    renderHabitBarGraph();
+  };
+
+  window.mdhShiftMonth = function(delta) {
+    calMonth += delta;
+    if (calMonth < 0) { calMonth = 11; calYear--; }
+    if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderHabitCalendar();
+  };
+
+  window.mdhPickCalDate = function(iso) {
+    selectedCalDate = iso;
+    updateHabitSaveUi(habitDirty);
+    renderAllHabitViews();
+  };
+
+  function renderAllHabitViews() {
+    var lbl = document.getElementById('mdhSelDateLabel');
+    if (lbl) lbl.textContent = selectedCalDate === getTodayIso() ? ('Today (' + selectedCalDate + ')') : selectedCalDate;
+    var ov = document.getElementById('mdhOverallStreak');
+    if (ov) ov.textContent = calcOverallHabitStreak() + 'd';
+
+    renderHabitCards();
+    renderHabitPieChart();
+    renderHabitBarGraph();
+    renderHabitCalendar();
+  }
+
+  function renderHabitCards() {
+    var box = document.getElementById('mdhHabitList');
+    if (!box) return;
+    if (!habitState.habits.length) {
+      box.innerHTML = '<div style="color:var(--mut);font-size:13px;padding:10px">Upar se apni pehli habit add karein.</div>';
+      return;
+    }
+    var dayLog = habitState.logs[selectedCalDate] || {};
+    box.innerHTML = habitState.habits.map(function(h) {
+      var checked = !!dayLog[h.id];
+      var st = calcHabitStreak(h.id);
+      return '<div class="mdh-hcard' + (checked ? ' done' : '') + '">' +
+        '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
+          '<button type="button" class="mdh-tick' + (checked ? ' checked' : '') + '" onclick="window.mdhToggleHabitTick(\'' + escH(h.id) + '\')">' + (checked ? '✓' : '') + '</button>' +
+          '<div style="min-width:0">' +
+            '<div style="font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:' + escH(h.color) + '">●</span> ' + escH(h.icon) + ' ' + escH(h.name) + '</div>' +
+            '<div style="font-size:11.5px;color:var(--mut);margin-top:2px">Streak: <b style="color:#fbbf24">' + st.current + 'd</b> • Best: <b>' + st.best + 'd</b></div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="tool-btn" style="color:#fca5a5;padding:4px 8px" onclick="window.mdhDeleteHabit(\'' + escH(h.id) + '\')" title="Delete Habit">✕</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderHabitPieChart() {
+    var cv = document.getElementById('mdhPieCanvas');
+    var leg = document.getElementById('mdhPieLegend');
+    var totEl = document.getElementById('mdhPieTotal');
+    if (!cv || !leg) return;
+    var ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+
+    var counts = habitState.habits.map(function(h) {
+      var c = 0;
+      Object.keys(habitState.logs).forEach(function(dt) {
+        if (habitState.logs[dt] && habitState.logs[dt][h.id]) c++;
+      });
+      return { habit: h, count: c };
+    });
+
+    var total = counts.reduce(function(acc, x) { return acc + x.count; }, 0);
+    if (totEl) totEl.textContent = total + ' ticks';
+
+    var cx = cv.width / 2, cy = cv.height / 2, r = 74, innerR = 42;
+    if (!total) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 18;
+      ctx.beginPath(); ctx.arc(cx, cy, 58, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#94a0b8'; ctx.font = '700 12px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('Tick habits to view', cx, cy + 4);
+      leg.innerHTML = '';
+      return;
+    }
+
+    var start = -Math.PI / 2;
+    counts.forEach(function(item) {
+      if (!item.count) return;
+      var slice = (item.count / total) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, start, start + slice);
+      ctx.closePath();
+      ctx.fillStyle = item.habit.color;
+      ctx.fill();
+      start += slice;
+    });
+
+    // Donut hole
+    ctx.fillStyle = '#0a0d14';
+    ctx.beginPath(); ctx.arc(cx, cy, innerR, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f3f5f9'; ctx.font = '900 18px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(String(total), cx, cy + 4);
+    ctx.fillStyle = '#94a0b8'; ctx.font = '700 10px system-ui';
+    ctx.fillText('DONE', cx, cy + 17);
+
+    leg.innerHTML = counts.map(function(item) {
+      var pct = total ? Math.round((item.count / total) * 100) : 0;
+      return '<span class="mdh-leg-item"><span style="width:8px;height:8px;border-radius:50%;background:' + escH(item.habit.color) + '"></span>' + escH(item.habit.name) + ' <b>' + pct + '%</b></span>';
+    }).join('');
+  }
+
+  function renderHabitBarGraph() {
+    var cv = document.getElementById('mdhBarCanvas');
+    if (!cv) return;
+    var ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+
+    var n = graphDays;
+    var b7 = document.getElementById('mdhG7Btn'), b14 = document.getElementById('mdhG14Btn');
+    if (b7) b7.classList.toggle('active', n === 7);
+    if (b14) b14.classList.toggle('active', n === 14);
+
+    var totalH = Math.max(1, habitState.habits.length);
+    var pts = [];
+    for (var i = n - 1; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i);
+      var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      var dayLog = habitState.logs[iso] || {};
+      var done = 0;
+      habitState.habits.forEach(function(h) { if (dayLog[h.id]) done++; });
+      pts.push({ label: String(d.getDate()), pct: habitState.habits.length ? Math.round((done / totalH) * 100) : 0 });
+    }
+
+    var padL = 26, padR = 10, padT = 16, padB = 26;
+    var w = cv.width - padL - padR;
+    var h = cv.height - padT - padB;
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    [0, 50, 100].forEach(function(g) {
+      var y = padT + h - (g / 100) * h;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + w, y); ctx.stroke();
+      ctx.fillStyle = '#94a0b8'; ctx.font = '10px system-ui'; ctx.textAlign = 'right';
+      ctx.fillText(g + '%', padL - 4, y + 3);
+    });
+
+    var slotW = w / n;
+    var barW = Math.max(6, slotW * 0.54);
+    var lineCoords = [];
+
+    pts.forEach(function(pt, idx) {
+      var x = padL + idx * slotW + (slotW - barW) / 2;
+      var barH = (pt.pct / 100) * h;
+      var y = padT + h - barH;
+      var grad = ctx.createLinearGradient(0, y, 0, padT + h);
+      grad.addColorStop(0, '#38bdf8');
+      grad.addColorStop(1, '#6366f1');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, barW, Math.max(2, barH));
+
+      lineCoords.push({ x: x + barW / 2, y: y });
+      ctx.fillStyle = '#94a0b8'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(pt.label, x + barW / 2, padT + h + 15);
+    });
+
+    // Overlay trend line
+    if (lineCoords.length > 1) {
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      lineCoords.forEach(function(c, i) { if (i === 0) ctx.moveTo(c.x, c.y); else ctx.lineTo(c.x, c.y); });
+      ctx.stroke();
+    }
+  }
+
+  function renderHabitCalendar() {
+    var titleEl = document.getElementById('mdhCalTitle');
+    var grid = document.getElementById('mdhCalGrid');
+    if (!titleEl || !grid) return;
+
+    var monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    titleEl.textContent = monthNames[calMonth] + ' ' + calYear;
+
+    var html = ['S','M','T','W','T','F','S'].map(function(d) {
+      return '<div class="mdh-cal-dow">' + d + '</div>';
+    }).join('');
+
+    var firstDay = new Date(calYear, calMonth, 1).getDay();
+    var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    for (var b = 0; b < firstDay; b++) html += '<div></div>';
+
+    var totalH = habitState.habits.length;
+    for (var day = 1; day <= daysInMonth; day++) {
+      var iso = calYear + '-' + String(calMonth + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      var dayLog = habitState.logs[iso] || {};
+      var done = 0;
+      habitState.habits.forEach(function(h) { if (dayLog[h.id]) done++; });
+      var cls = 'mdh-cal-day';
+      if (iso === selectedCalDate) cls += ' sel';
+      if (totalH > 0 && done > 0) {
+        var ratio = done / totalH;
+        cls += ratio >= 1 ? ' lv3' : (ratio >= 0.5 ? ' lv2' : ' lv1');
+      }
+      html += '<button type="button" class="' + cls + '" onclick="window.mdhPickCalDate(\'' + iso + '\')" title="' + iso + ': ' + done + '/' + totalH + '">' + day + '</button>';
+    }
+    grid.innerHTML = html;
+  }
+
+  /* ==================== 15s VIDEO + 30s AUDIO RECORDER / ATTACHMENTS ==================== */
+  function injectMediaRecorderUI() {
+    var saveBtn = document.getElementById('saveBtn');
+    if (!saveBtn || document.getElementById('mdhAvStudio')) return;
+    var saveRow = saveBtn.parentElement;
+
+    var box = document.createElement('div');
+    box.id = 'mdhAvStudio';
+    box.className = 'mdh-av-bar';
+    box.innerHTML = '' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">' +
+        '<b style="font-size:12.5px">Attach 15s Video &amp; 30s Voice Clip to This Diary Record</b>' +
+        '<span style="font-size:11.5px;color:var(--mut)">Auto-stops at 15s video / 30s audio</span>' +
+      '</div>' +
+      '<div class="row" style="margin-top:9px;flex-wrap:wrap;gap:8px">' +
+        '<button type="button" class="btn btn-g btn-sm" id="mdhRecVidBtn" onclick="window.mdhStartRecord(\'video\')">Record 15s Video</button>' +
+        '<button type="button" class="btn btn-g btn-sm" onclick="document.getElementById(\'mdhVidFile\').click()">Upload Video (≤15s)</button>' +
+        '<button type="button" class="btn btn-g btn-sm" id="mdhRecAudBtn" onclick="window.mdhStartRecord(\'audio\')">Record 30s Voice</button>' +
+        '<button type="button" class="btn btn-g btn-sm" onclick="document.getElementById(\'mdhAudFile\').click()">Upload Audio (≤30s)</button>' +
+        '<input id="mdhVidFile" type="file" accept="video/*" style="display:none" onchange="window.mdhHandleAvUpload(event,\'video\')">' +
+        '<input id="mdhAudFile" type="file" accept="audio/*" style="display:none" onchange="window.mdhHandleAvUpload(event,\'audio\')">' +
+      '</div>' +
+      '<div id="mdhLiveRecBox" class="mdh-rec-live hidden">' +
+        '<span class="mdh-rec-dot"></span>' +
+        '<span id="mdhRecTimer">Recording 00:15</span>' +
+        '<button type="button" class="btn btn-d btn-sm" style="margin-left:auto" onclick="window.mdhStopRecord()">Stop &amp; Attach</button>' +
+      '</div>' +
+      '<video id="mdhLiveCamPreview" class="hidden" autoplay muted playsinline style="width:100%;max-height:220px;border-radius:10px;margin-top:8px;background:#000"></video>' +
+      '<div id="mdhAvPreviewGrid" class="mdh-av-preview"></div>';
+
+    saveRow.parentElement.insertBefore(box, saveRow);
+  }
+
+  function renderPendingAv() {
+    var grid = document.getElementById('mdhAvPreviewGrid');
+    if (!grid) return;
+    var html = '';
+    if (pendingVideoUrl) {
+      html += '<div class="mdh-av-card"><div style="display:flex;justify-content:space-between;align-items:center;font-size:12px"><b>15s Video Clip</b><button type="button" class="tool-btn" onclick="window.mdhRemoveAv(\'video\')">Remove</button></div><video controls playsinline src="' + pendingVideoUrl + '"></video></div>';
+    }
+    if (pendingAudioUrl) {
+      html += '<div class="mdh-av-card"><div style="display:flex;justify-content:space-between;align-items:center;font-size:12px"><b>30s Voice Clip</b><button type="button" class="tool-btn" onclick="window.mdhRemoveAv(\'audio\')">Remove</button></div><audio controls src="' + pendingAudioUrl + '"></audio></div>';
+    }
+    grid.innerHTML = html;
+  }
+
+  window.mdhRemoveAv = function(type) {
+    if (type === 'video') pendingVideoUrl = null;
+    if (type === 'audio') pendingAudioUrl = null;
+    renderPendingAv();
+  };
+
+  function blobToDataUrl(blob) {
+    return new Promise(function(res) {
+      var r = new FileReader();
+      r.onload = function(e) { res(e.target.result); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  window.mdhStopRecord = function() {
+    clearInterval(recTimerInt);
+    if (activeRecorder && activeRecorder.state !== 'inactive') {
+      try { activeRecorder.stop(); } catch (e) {}
+    }
+    if (activeStream) {
+      activeStream.getTracks().forEach(function(tr) { tr.stop(); });
+      activeStream = null;
+    }
+    var liveBox = document.getElementById('mdhLiveRecBox');
+    var camVid = document.getElementById('mdhLiveCamPreview');
+    if (liveBox) liveBox.classList.add('hidden');
+    if (camVid) { camVid.classList.add('hidden'); camVid.srcObject = null; }
+  };
+
+  window.mdhStartRecord = async function(mode) {
+    if (activeRecorder && activeRecorder.state !== 'inactive') {
+      window.mdhStopRecord();
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showMsg('Camera/Mic recording is not supported in this browser — use Upload instead');
+      return;
+    }
+    recMode = mode;
+    var maxSec = mode === 'video' ? 15 : 30;
+    try {
+      var constraints = mode === 'video'
+        ? { video: { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 20 } }, audio: true }
+        : { audio: true };
+      activeStream = await navigator.mediaDevices.getUserMedia(constraints);
+
+      if (mode === 'video') {
+        var camVid = document.getElementById('mdhLiveCamPreview');
+        if (camVid) {
+          camVid.srcObject = activeStream;
+          camVid.classList.remove('hidden');
+        }
+      }
+
+      var opts = mode === 'video'
+        ? { videoBitsPerSecond: 220000, audioBitsPerSecond: 32000 }
+        : { audioBitsPerSecond: 32000 };
+      var mr;
+      try { mr = new MediaRecorder(activeStream, opts); } catch (e) { mr = new MediaRecorder(activeStream); }
+      activeRecorder = mr;
+
+      var chunks = [];
+      mr.ondataavailable = function(e) { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      mr.onstop = async function() {
+        var mime = mr.mimeType || (mode === 'video' ? 'video/webm' : 'audio/webm');
+        var blob = new Blob(chunks, { type: mime });
+        var dataUrl = await blobToDataUrl(blob);
+        if (mode === 'video') pendingVideoUrl = dataUrl;
+        else pendingAudioUrl = dataUrl;
+        renderPendingAv();
+        showMsg((mode === 'video' ? '15s Video' : '30s Voice clip') + ' attached to diary!');
+      };
+
+      mr.start(250);
+      var left = maxSec;
+      var liveBox = document.getElementById('mdhLiveRecBox');
+      var timerEl = document.getElementById('mdhRecTimer');
+      if (liveBox) liveBox.classList.remove('hidden');
+      if (timerEl) timerEl.textContent = 'Recording ' + (mode === 'video' ? 'Video' : 'Voice') + ': ' + left + 's remaining';
+
+      recTimerInt = setInterval(function() {
+        left--;
+        if (timerEl) timerEl.textContent = 'Recording ' + (mode === 'video' ? 'Video' : 'Voice') + ': ' + Math.max(0, left) + 's remaining';
+        if (left <= 0) {
+          window.mdhStopRecord();
+        }
+      }, 1000);
+    } catch (err) {
+      showMsg('Permission denied or device busy: ' + err.message);
+      window.mdhStopRecord();
+    }
+  };
+
+  window.mdhHandleAvUpload = function(ev, mode) {
+    var file = (ev.target.files || [])[0];
+    ev.target.value = '';
+    if (!file) return;
+    var maxSec = mode === 'video' ? 15.5 : 30.5;
+    var tempEl = document.createElement(mode === 'video' ? 'video' : 'audio');
+    tempEl.preload = 'metadata';
+    var objUrl = URL.createObjectURL(file);
+    tempEl.onloadedmetadata = async function() {
+      URL.revokeObjectURL(objUrl);
+      if (tempEl.duration && tempEl.duration > maxSec) {
+        showMsg(mode === 'video' ? 'Video must be 15 seconds or shorter!' : 'Audio clip must be 30 seconds or shorter!');
+        return;
+      }
+      var dataUrl = await blobToDataUrl(file);
+      if (mode === 'video') pendingVideoUrl = dataUrl;
+      else pendingAudioUrl = dataUrl;
+      renderPendingAv();
+      showMsg((mode === 'video' ? 'Video' : 'Audio clip') + ' attached!');
+    };
+    tempEl.onerror = function() {
+      URL.revokeObjectURL(objUrl);
+      showMsg('Unsupported media file');
+    };
+    tempEl.src = objUrl;
+  };
+
+  /* ==================== LINKING 15s VIDEO / 30s AUDIO TO SAVED POSTS ==================== */
+  function makeEntrySig(uKey, dateStr, titleStr) {
+    return String(uKey || '').toLowerCase() + '__' + String(dateStr || '') + '__' + String(titleStr || '').trim().toLowerCase();
+  }
+
+  async function persistAttachedAvForCurrentEntry() {
+    if (!pendingVideoUrl && !pendingAudioUrl) return;
+    var uKey = sessionStorage.getItem('mydiary_session') || activeUserKey || 'guest';
+    var dateVal = (document.getElementById('diaryDate') || {}).value || getTodayIso();
+    var titleVal = ((document.getElementById('diaryTitle') || {}).value || '').trim() || 'Untitled Day';
+    var sig = makeEntrySig(uKey, dateVal, titleVal);
+    var rec = {
+      sig: sig,
+      userKey: uKey,
+      date: dateVal,
+      title: titleVal,
+      videoUrl: pendingVideoUrl || null,
+      audioUrl: pendingAudioUrl || null,
+      updatedAt: new Date().toISOString()
+    };
+    mediaVaultCache[sig] = rec;
+    await addonPut('media', rec);
+
+    var db = getFs();
+    if (db && addonApproxBytes(rec) < 950000) {
+      try { await db.collection('diary_post_media').doc(sig.replace(/[\/#?\[\]]+/g, '_')).set(rec); } catch (e) {}
+    }
+    pendingVideoUrl = null;
+    pendingAudioUrl = null;
+    renderPendingAv();
+  }
+
+  async function hydrateMediaVault(uKey) {
+    var localList = await addonGetAllMedia();
+    localList.forEach(function(item) { if (item && item.sig) mediaVaultCache[item.sig] = item; });
+    var db = getFs();
+    if (db && uKey) {
+      try {
+        var snap = await db.collection('diary_post_media').where('userKey', '==', uKey).get();
+        snap.forEach(function(d) {
+          var item = d.data();
+          if (item && item.sig) {
+            mediaVaultCache[item.sig] = item;
+            addonPut('media', item);
+          }
+        });
+      } catch (e) {}
+    }
+  }
+
+  function hookSaveAndViewFlows() {
+    // Capture Save button click before mdSave clears inputs
+    var saveBtn = document.getElementById('saveBtn');
+    if (saveBtn && !saveBtn._mdhHooked) {
+      saveBtn._mdhHooked = true;
+      saveBtn.addEventListener('click', function() {
+        persistAttachedAvForCurrentEntry();
+      }, true);
+    }
+
+    // Clear button also clears pending video/audio
+    var clearBtn = saveBtn && saveBtn.nextElementSibling;
+    if (clearBtn && !clearBtn._mdhHooked) {
+      clearBtn._mdhHooked = true;
+      clearBtn.addEventListener('click', function() {
+        window.mdhStopRecord();
+        pendingVideoUrl = null;
+        pendingAudioUrl = null;
+        renderPendingAv();
+      });
+    }
+
+    // Observe #viewModal opening to inject saved 15s video & 30s audio players
+    var viewModal = document.getElementById('viewModal');
+    if (viewModal && !viewModal._mdhObs) {
+      viewModal._mdhObs = new MutationObserver(async function() {
+        if (!viewModal.classList.contains('open')) return;
+        var vMedia = document.getElementById('vMedia');
+        var vTitle = document.getElementById('vTitle');
+        if (!vMedia || !vTitle) return;
+        var oldAv = document.getElementById('mdhViewAvBox');
+        if (oldAv) oldAv.remove();
+
+        var uKey = sessionStorage.getItem('mydiary_session') || activeUserKey || '';
+        var titleTxt = (vTitle.textContent || '').trim().toLowerCase();
+        var match = null;
+        Object.keys(mediaVaultCache).forEach(function(k) {
+          var item = mediaVaultCache[k];
+          if (item && item.userKey === uKey && String(item.title || '').trim().toLowerCase() === titleTxt) {
+            match = item;
+          }
+        });
+        if (!match && uKey) {
+          await hydrateMediaVault(uKey);
+          Object.keys(mediaVaultCache).forEach(function(k) {
+            var item = mediaVaultCache[k];
+            if (item && item.userKey === uKey && String(item.title || '').trim().toLowerCase() === titleTxt) {
+              match = item;
+            }
+          });
+        }
+        if (match && (match.videoUrl || match.audioUrl)) {
+          var wrap = document.createElement('div');
+          wrap.id = 'mdhViewAvBox';
+          wrap.className = 'mdh-av-preview';
+          wrap.style.marginTop = '12px';
+          if (match.videoUrl) {
+            wrap.innerHTML += '<div class="mdh-av-card"><b style="font-size:12px">15s Video Clip</b><video controls playsinline src="' + match.videoUrl + '"></video></div>';
+          }
+          if (match.audioUrl) {
+            wrap.innerHTML += '<div class="mdh-av-card"><b style="font-size:12px">30s Voice Clip</b><audio controls src="' + match.audioUrl + '"></audio></div>';
+          }
+          vMedia.appendChild(wrap);
+        }
+      });
+      viewModal._mdhObs.observe(viewModal, { attributes: true, attributeFilter: ['class'] });
+    }
+  }
+
+  /* ==================== AUTO-INIT WHEN USER LOGS IN ==================== */
+  function checkAndMountAddon() {
+    var dash = document.getElementById('dashScreen');
+    if (!dash || dash.classList.contains('hidden')) return;
+    injectHabitTrackerUI();
+    injectMediaRecorderUI();
+    hookSaveAndViewFlows();
+
+    var sessKey = sessionStorage.getItem('mydiary_session');
+    if (sessKey && sessKey !== activeUserKey) {
+      loadHabitsForUser(sessKey);
+      hydrateMediaVault(sessKey);
+    }
+  }
+
+  var dashEl = document.getElementById('dashScreen');
+  if (dashEl) {
+    new MutationObserver(checkAndMountAddon).observe(dashEl, { attributes: true, attributeFilter: ['class'] });
+  }
+  setInterval(checkAndMountAddon, 900);
+  checkAndMountAddon();
+})();
+</script>
+<!-- ==================== END HABIT TRACKER + 15s VIDEO & 30s AUDIO ADD-ON ==================== -->
+
+
+
+
+<script id="mdTermsNotifSessionAddon">
+(function(){
+  if (window.__mdTermsNotifSessionLoaded) return;
+  window.__mdTermsNotifSessionLoaded = true;
+
+  var broadcastUnsub = null;
+  var sessionIdleTimer = null;
+  var sessionTickInt = null;
+  var SESSION_LIMIT_MS = 2 * 60 * 1000; // 2 minutes inactivity timeout
+  var lastActivityAt = Date.now();
+  var sessionTrackingOn = false;
+
+  window.mdOpenTermsModal = function(){
+    var m = document.getElementById('termsModal');
+    if (m) m.classList.add('open');
+  };
+  window.mdCloseTermsModal = function(){
+    var m = document.getElementById('termsModal');
+    if (m) m.classList.remove('open');
+  };
+  window.mdAcceptAndCloseTerms = function(){
+    var cb = document.getElementById('termsAgreeCheck');
+    if (cb) cb.checked = true;
+    window.mdCloseTermsModal();
+    if (typeof toast === 'function') toast('Terms & Conditions accepted');
+  };
+
+  function requireTermsAccepted(){
+    var cb = document.getElementById('termsAgreeCheck');
+    var wrap = document.getElementById('termsConsentWrap');
+    if (!cb || cb.checked) return true;
+    if (wrap) {
+      wrap.style.borderColor = '#ef4444';
+      wrap.style.background = 'rgba(239,68,68,0.12)';
+      wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(function(){
+        wrap.style.borderColor = '';
+        wrap.style.background = 'rgba(99,102,241,0.06)';
+      }, 2200);
+    }
+    if (typeof toast === 'function') toast('Please tick "Agree to Terms & Conditions" before entering.');
+    return false;
+  }
+
+  async function recordTermsConsent(u){
+    if (!u || !u.key) return;
+    u.termsAccepted = true;
+    u.notifyConsent = true;
+    u.termsAcceptedAt = u.termsAcceptedAt || new Date().toISOString();
+    try { localStorage.setItem('md_terms_ok_' + u.key, '1'); } catch(e){}
+    try { if (typeof idbPut === 'function') await idbPut('users', u); } catch(e){}
+    try {
+      if (typeof fbReady !== 'undefined' && fbReady && typeof fsDb !== 'undefined' && fsDb) {
+        await fsDb.collection('diary_users').doc(u.key).set({
+          termsAccepted: true,
+          notifyConsent: true,
+          termsAcceptedAt: u.termsAcceptedAt
+        }, { merge: true });
+      }
+    } catch(e){}
+    try {
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().then(updateNotifBtn).catch(function(){});
+      }
+    } catch(e){}
+  }
+
+  function updateNotifBtn(){
+    var btn = document.getElementById('topNotifBtn');
+    if (!btn) return;
+    if (typeof cur !== 'undefined' && cur) btn.classList.remove('hidden');
+    if (!('Notification' in window)) {
+      btn.textContent = '🔔 Subscribed';
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      btn.textContent = '🔔 Alerts ON';
+      btn.style.borderColor = 'rgba(16,185,129,0.5)';
+      btn.style.color = '#6ee7b7';
+    } else if (Notification.permission === 'denied') {
+      btn.textContent = '🔕 Blocked';
+    } else {
+      btn.textContent = '🔔 Enable Alerts';
+    }
+  }
+
+  window.mdEnableNotifications = async function(){
+    if (typeof cur !== 'undefined' && cur) await recordTermsConsent(cur);
+    if (!('Notification' in window)) {
+      toast('You are subscribed to in-app Owner announcements!');
+      return;
+    }
+    try {
+      var perm = await Notification.requestPermission();
+      updateNotifBtn();
+      if (perm === 'granted') {
+        toast('Notifications enabled! You will receive live owner broadcasts.');
+        try { new Notification('My Daily Diary', { body: 'Live notifications are now ON!' }); } catch(e){}
+      } else {
+        toast('In-app announcements are active (browser popups blocked).');
+      }
+    } catch(e) { toast('Subscribed to in-app announcements!'); }
+  };
+
+  ['mdCreate', 'mdLogin', 'mdGoogleLogin'].forEach(function(fnName){
+    var orig = window[fnName];
+    if (typeof orig !== 'function') return;
+    window[fnName] = async function(){
+      if (!requireTermsAccepted()) return;
+      var res = await orig.apply(this, arguments);
+      if (typeof cur !== 'undefined' && cur) await recordTermsConsent(cur);
+      return res;
+    };
+  });
+
+  function showBroadcastNotice(b){
+    if (!b || !b.id || !b.message) return;
+    if (typeof cur === 'undefined' || !cur) return;
+    var accepted = cur.termsAccepted || cur.notifyConsent || localStorage.getItem('md_terms_ok_' + cur.key) === '1';
+    if (!accepted) return;
+    var seenId = localStorage.getItem('md_seen_notice_' + cur.key) || '';
+    if (seenId === String(b.id)) return;
+    var banner = document.getElementById('mdBroadcastBanner');
+    if (banner) {
+      document.getElementById('mdBroadcastTitle').textContent = b.title || 'Announcement';
+      document.getElementById('mdBroadcastMsg').textContent = b.message;
+      document.getElementById('mdBroadcastTime').textContent = b.sentAt ? ('Sent: ' + new Date(b.sentAt).toLocaleString()) : '';
+      banner.dataset.noticeId = String(b.id);
+      banner.classList.remove('hidden');
+    }
+    if (typeof toast === 'function') toast('📢 ' + (b.title || 'New Announcement') + ': ' + String(b.message).slice(0, 70));
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification(b.title || 'My Daily Diary Update', { body: b.message }); } catch(e){}
+    }
+  }
+
+  function startBroadcastListener(){
+    if (typeof fbReady === 'undefined' || !fbReady || typeof fsDb === 'undefined' || !fsDb) return;
+    if (broadcastUnsub) { try { broadcastUnsub(); } catch(e){} broadcastUnsub = null; }
+    try {
+      broadcastUnsub = fsDb.collection('diary_meta').doc('broadcast_notice').onSnapshot(function(doc){
+        if (doc && doc.exists) {
+          showBroadcastNotice(doc.data());
+        } else {
+          var banner = document.getElementById('mdBroadcastBanner');
+          if (banner) banner.classList.add('hidden');
+        }
+      }, function(){});
+    } catch(e){}
+  }
+
+  window.mdDismissBroadcast = function(){
+    var banner = document.getElementById('mdBroadcastBanner');
+    if (banner) {
+      var nid = banner.dataset.noticeId || '';
+      if (nid && typeof cur !== 'undefined' && cur) {
+        localStorage.setItem('md_seen_notice_' + cur.key, nid);
+      }
+      banner.classList.add('hidden');
+    }
+  };
+
+  window.mdSendBroadcast = async function(){
+    var title = (document.getElementById('broadcastTitleInput').value || '').trim() || 'Announcement';
+    var msg = (document.getElementById('broadcastMsgInput').value || '').trim();
+    if (!msg) { toast('Write a broadcast message first'); return; }
+    if (typeof fbReady === 'undefined' || !fbReady) { toast('Cloud database not connected'); return; }
+    try {
+      var payload = { id: 'bc_' + Date.now(), title: title, message: msg, sentAt: new Date().toISOString() };
+      await fsDb.collection('diary_meta').doc('broadcast_notice').set(payload);
+      document.getElementById('aBroadcastStatus').textContent = 'Live broadcast sent at ' + new Date(payload.sentAt).toLocaleString();
+      toast('Broadcast notification sent live to all subscribed users!');
+    } catch(e) { toast('Broadcast error: ' + e.message); }
+  };
+
+  window.mdClearBroadcast = async function(){
+    if (typeof fbReady === 'undefined' || !fbReady) return;
+    try {
+      await fsDb.collection('diary_meta').doc('broadcast_notice').delete();
+      document.getElementById('broadcastTitleInput').value = '';
+      document.getElementById('broadcastMsgInput').value = '';
+      document.getElementById('aBroadcastStatus').textContent = 'No active broadcast.';
+      toast('Active broadcast cleared');
+    } catch(e) { toast('Error: ' + e.message); }
+  };
+
+  /* ==================== 2-MINUTE INACTIVITY SESSION TIMER ==================== */
+  function paintOnlineBadge(){
+    var meta = document.getElementById('dashMeta');
+    if (!meta) return;
+    var badge = document.getElementById('mdSessionOnlineBadge');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.id = 'mdSessionOnlineBadge';
+      badge.className = 'session-online-pill';
+      badge.style.marginLeft = '8px';
+      meta.appendChild(badge);
+    }
+    var remSec = Math.max(0, Math.ceil((SESSION_LIMIT_MS - (Date.now() - lastActivityAt)) / 1000));
+    var mm = Math.floor(remSec / 60);
+    var ss = String(remSec % 60).padStart(2, '0');
+    badge.textContent = '● Online (' + mm + ':' + ss + ')';
+  }
+
+  function expireIdleSession(){
+    stopSessionMonitor();
+    sessionStorage.removeItem('mydiary_session');
+    localStorage.removeItem('md_session_user_key');
+    localStorage.removeItem('md_session_last_active');
+    if (typeof cur !== 'undefined') cur = null;
+    var ds = document.getElementById('dashScreen');
+    var as = document.getElementById('authScreen');
+    if (ds) ds.classList.add('hidden');
+    if (as) as.classList.remove('hidden');
+    var topNotif = document.getElementById('topNotifBtn');
+    if (topNotif) topNotif.classList.add('hidden');
+    if (typeof toast === 'function') toast('Session expired after 2 minutes of inactivity. Please sign in again.');
+  }
+
+  function onUserActivity(){
+    var ds = document.getElementById('dashScreen');
+    if (!ds || ds.classList.contains('hidden')) return;
+    lastActivityAt = Date.now();
+    try { localStorage.setItem('md_session_last_active', String(lastActivityAt)); } catch(e){}
+    if (sessionIdleTimer) clearTimeout(sessionIdleTimer);
+    sessionIdleTimer = setTimeout(expireIdleSession, SESSION_LIMIT_MS);
+    paintOnlineBadge();
+  }
+
+  function startSessionMonitor(){
+    lastActivityAt = Date.now();
+    if (!sessionTrackingOn) {
+      sessionTrackingOn = true;
+      ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click', 'input'].forEach(function(ev){
+        window.addEventListener(ev, onUserActivity, { passive: true });
+      });
+    }
+    if (sessionIdleTimer) clearTimeout(sessionIdleTimer);
+    sessionIdleTimer = setTimeout(expireIdleSession, SESSION_LIMIT_MS);
+    if (sessionTickInt) clearInterval(sessionTickInt);
+    sessionTickInt = setInterval(function(){
+      var ds = document.getElementById('dashScreen');
+      if (!ds || ds.classList.contains('hidden')) return;
+      paintOnlineBadge();
+    }, 1000);
+    paintOnlineBadge();
+  }
+
+  function stopSessionMonitor(){
+    if (sessionIdleTimer) { clearTimeout(sessionIdleTimer); sessionIdleTimer = null; }
+    if (sessionTickInt) { clearInterval(sessionTickInt); sessionTickInt = null; }
+    if (broadcastUnsub) { try { broadcastUnsub(); } catch(e){} broadcastUnsub = null; }
+  }
+
+  setTimeout(function(){
+    var ds = document.getElementById('dashScreen');
+    if (ds && !ds.classList.contains('hidden')) {
+      updateNotifBtn();
+      startBroadcastListener();
+      startSessionMonitor();
+    }
+  }, 1500);
+
+  var origShowDash = window.showDash;
+  if (typeof origShowDash === 'function') {
+    window.showDash = async function(){
+      var r = await origShowDash.apply(this, arguments);
+      updateNotifBtn();
+      startBroadcastListener();
+      startSessionMonitor();
+      return r;
+    };
+  }
+
+  var origRefreshAdmin = window.mdRefreshAdmin;
+  if (typeof origRefreshAdmin === 'function') {
+    window.mdRefreshAdmin = async function(){
+      var r = await origRefreshAdmin.apply(this, arguments);
+      try {
+        var users = (typeof adminUsersCache !== 'undefined' && Array.isArray(adminUsersCache)) ? adminUsersCache : [];
+        var optedIn = users.filter(function(u){ return !!u.termsAccepted || !!u.notifyConsent; }).length;
+        var el = document.getElementById('aOptInCount');
+        if (el) el.textContent = 'Subscribed: ' + optedIn;
+        if (typeof fbReady !== 'undefined' && fbReady) {
+          var bDoc = await fsDb.collection('diary_meta').doc('broadcast_notice').get();
+          var stEl = document.getElementById('aBroadcastStatus');
+          if (stEl) {
+            if (bDoc && bDoc.exists && bDoc.data().message) {
+              stEl.textContent = 'Active broadcast: "' + (bDoc.data().title || 'Notice') + '" (' + new Date(bDoc.data().sentAt).toLocaleString() + ')';
+            } else {
+              stEl.textContent = 'No active broadcast.';
+            }
+          }
+        }
+      } catch(e){}
+      return r;
+    };
+  }
+
+  /* ==================== DYNAMIC GRADIENT ON EVERY VISIT / REFRESH ==================== */
+  (function applyRandomVisitGradient(){
+    var palettes = [
+      'radial-gradient(920px 540px at 8% 0%, rgba(99,102,241,0.34), transparent 60%), radial-gradient(820px 520px at 94% 12%, rgba(6,182,212,0.28), transparent 58%), radial-gradient(760px 520px at 50% 105%, rgba(236,72,153,0.22), transparent 60%), #060913',
+      'radial-gradient(920px 540px at 12% 5%, rgba(236,72,153,0.30), transparent 60%), radial-gradient(840px 520px at 90% 10%, rgba(168,85,247,0.30), transparent 58%), radial-gradient(760px 520px at 48% 100%, rgba(245,158,11,0.20), transparent 60%), #090612',
+      'radial-gradient(920px 540px at 10% 0%, rgba(16,185,129,0.30), transparent 60%), radial-gradient(820px 520px at 92% 15%, rgba(56,189,248,0.28), transparent 58%), radial-gradient(760px 520px at 52% 102%, rgba(99,102,241,0.22), transparent 60%), #050d10',
+      'radial-gradient(920px 540px at 6% 4%, rgba(245,158,11,0.28), transparent 60%), radial-gradient(820px 520px at 95% 8%, rgba(239,68,68,0.24), transparent 58%), radial-gradient(760px 520px at 45% 102%, rgba(139,92,246,0.26), transparent 60%), #0e0807',
+      'radial-gradient(920px 540px at 14% 0%, rgba(14,165,233,0.34), transparent 60%), radial-gradient(820px 520px at 88% 14%, rgba(52,211,153,0.26), transparent 58%), radial-gradient(760px 520px at 50% 105%, rgba(59,130,246,0.24), transparent 60%), #040b14',
+      'radial-gradient(920px 540px at 10% 2%, rgba(192,38,211,0.30), transparent 60%), radial-gradient(820px 520px at 92% 10%, rgba(34,211,238,0.28), transparent 58%), radial-gradient(760px 520px at 50% 102%, rgba(16,185,129,0.20), transparent 60%), #0a0614',
+      'radial-gradient(920px 540px at 8% 0%, rgba(244,63,94,0.28), transparent 60%), radial-gradient(820px 520px at 92% 12%, rgba(56,189,248,0.28), transparent 58%), radial-gradient(760px 520px at 50% 104%, rgba(168,85,247,0.24), transparent 60%), #0d0710',
+      'radial-gradient(920px 540px at 12% 0%, rgba(20,184,166,0.30), transparent 60%), radial-gradient(820px 520px at 90% 14%, rgba(99,102,241,0.30), transparent 58%), radial-gradient(760px 520px at 50% 104%, rgba(251,191,36,0.18), transparent 60%), #050c12'
+    ];
+    var lastIdx = parseInt(localStorage.getItem('md_last_grad_idx') || '-1', 10);
+    var nextIdx = Math.floor(Math.random() * palettes.length);
+    if (nextIdx === lastIdx) nextIdx = (nextIdx + 1) % palettes.length;
+    try { localStorage.setItem('md_last_grad_idx', String(nextIdx)); } catch(e){}
+    document.body.style.setProperty('background', palettes[nextIdx], 'important');
+    document.body.style.setProperty('background-attachment', 'fixed', 'important');
+  })();
+
+  /* ==================== LIVE FLOATING DIARY PAGES, PENS & BUBBLES ==================== */
+  (function spawnFloatingBg(){
+    var container = document.getElementById('mdFloatingBg');
+    if (!container || container.dataset.ready) return;
+    container.dataset.ready = '1';
+    var icons = ['📖', '📄', '📝', '🖋️', '✒️', '✍️', '📓', '🗒️'];
+    var totalItems = 26;
+    for (var i = 0; i < totalItems; i++) {
+      var el = document.createElement('div');
+      var isBubble = (i % 2 === 0);
+      el.className = 'md-float-item ' + (isBubble ? 'md-float-bubble' : 'md-float-icon');
+      if (!isBubble) {
+        el.textContent = icons[i % icons.length];
+      }
+      var left = Math.round(Math.random() * 96);
+      var dur = (13 + Math.random() * 14).toFixed(1) + 's';
+      var delay = (-Math.random() * 18).toFixed(1) + 's';
+      var sz = isBubble ? (14 + Math.round(Math.random() * 34)) + 'px' : (18 + Math.round(Math.random() * 18)) + 'px';
+      var drift = (Math.round(Math.random() * 90) - 45) + 'px';
+      var rot = (Math.round(Math.random() * 50) - 25) + 'deg';
+      var op = isBubble ? (0.16 + Math.random() * 0.22).toFixed(2) : (0.18 + Math.random() * 0.2).toFixed(2);
+      el.style.left = left + '%';
+      el.style.setProperty('--dur', dur);
+      el.style.setProperty('--delay', delay);
+      el.style.setProperty('--sz', sz);
+      el.style.setProperty('--drift', drift);
+      el.style.setProperty('--rot', rot);
+      el.style.setProperty('--op', op);
+      container.appendChild(el);
+    }
+  })();
+})();
+</script>
+
+</body>
+</html>
